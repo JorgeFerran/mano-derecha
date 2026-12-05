@@ -222,3 +222,24 @@ test('calendario .ics válido', () => {
   for (const line of ics.split('\r\n')) assert.ok(new TextEncoder().encode(line).length <= 75, 'línea demasiado larga: ' + line);
   assert.equal((ics.match(/BEGIN:VEVENT/g) || []).length, (ics.match(/END:VEVENT/g) || []).length);
 });
+
+/* ---------- precio orientativo de mercado ---------- */
+import { estimatePrice } from '../public/js/engine/value.js';
+test('todas las versiones tienen precio de referencia coherente', () => {
+  for (const m of MODELS) for (const v of m.variants) {
+    const e = estimatePrice(m, v, v.y[1], 2026);
+    assert.ok(e, m.id + ':' + v.id + ' sin precio');
+    for (const k of ['uk', 'de', 'es']) {
+      const b = e[k];
+      assert.ok(b.low > 0 && b.low < b.mid && b.mid < b.high, m.id + ':' + v.id + ' ' + k);
+    }
+  }
+});
+test('un coche más nuevo vale más; un clásico no se deprecia', () => {
+  const mx5 = MODELS.find((m) => m.id === 'mx5'), nd = mx5.variants.find((v) => v.id === 'nd');
+  assert.ok(estimatePrice(mx5, nd, 2022, 2026).de.mid > estimatePrice(mx5, nd, 2016, 2026).de.mid);
+  const mgb = MODELS.find((m) => m.id === 'mgb'), chrome = mgb.variants[0];
+  assert.equal(estimatePrice(mgb, chrome, 1964, 2026).uk.mid, estimatePrice(mgb, chrome, 1973, 2026).uk.mid);
+  // el año se ajusta a los años de la versión
+  assert.equal(estimatePrice(mx5, nd, 1990, 2026).year, 2015);
+});

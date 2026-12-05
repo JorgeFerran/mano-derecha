@@ -1,11 +1,11 @@
 /** Arranque, navegación y eventos de la interfaz. */
-import { state, activeSteps, stepIndex, syncYear, curPrice, snapshotInputs, restoreInputs, CMP_MAX, loadCmp, saveCmp, saveInputsLocal, loadInputsLocal } from './state.js';
+import { state, activeSteps, stepIndex, syncYear, applyRefPrice, curPrice, snapshotInputs, restoreInputs, CMP_MAX, loadCmp, saveCmp, saveInputsLocal, loadInputsLocal } from './state.js';
 import { $, esc, ic } from './util.js';
 import { api } from './api.js';
 import { findModel } from './engine/plan.js';
 import { MODELS } from './data/models.js';
 import { addDays, isoDate, parseDate, diffDays, todayDate, fmtDay } from './engine/dates.js';
-import { renderViaje, compute, currentPlan, summaryText } from './views/viaje.js';
+import { refHint, renderViaje, compute, currentPlan, summaryText } from './views/viaje.js';
 import { renderCoches } from './views/coches.js';
 import { renderTramites, refreshProgress } from './views/tramites.js';
 import { renderAyuda, filterFaq, renderAsk } from './views/ayuda.js';
@@ -111,7 +111,7 @@ function usePlate() {
   state.country = 'uk'; state.pick = null;
   if (d.match) { state.modelId = d.match.modelId; state.variantId = d.match.variantId; state.wBrand = ''; }
   syncYear();
-  if (d.vehicle.year) state.year = d.vehicle.year;
+  if (d.vehicle.year) { state.year = d.vehicle.year; applyRefPrice(); }
   if (d.vehicle.co2 != null) state.co2 = d.vehicle.co2;
   state.shared = null; state.done = false; state.editing = true; state.step = stepIndex('car');
   setTab('viaje');
@@ -126,7 +126,7 @@ function cmpAdd() {
 }
 function cmpUse(i) {
   const e = state.cmp[i]; if (!e) return;
-  state.country = e.country; state.modelId = e.modelId; state.variantId = e.variantId; syncYear(); state.year = e.year; state.pick = null;
+  state.country = e.country; state.modelId = e.modelId; state.variantId = e.variantId; syncYear(); state.year = e.year; state.pick = null; state.priceAuto = false;
   if (e.country === 'uk') state.priceUK = e.price; else state.priceDE = e.price;
   state.shared = null; state.done = true; state.editing = false; state.sel = null;
   setTab('viaje');
@@ -322,6 +322,7 @@ function onClick(e) {
     else if (g === 'closeothers') run(async () => { await api.post('/auth/sessions/close-others'); state.sessions = (await api.get('/auth/sessions')).sessions; state.authMsg = 'Has cerrado las demás sesiones.'; });
     else if (g === 'refreshprices') run(async () => { const r = await api.post('/prices/refresh'); applyPrices(r); state.authMsg = r.results.filter((x) => x.ok).length + ' de ' + r.results.length + ' fuentes actualizadas.'; });
     else if (g === 'cmpadd') cmpAdd();
+    else if (g === 'useref') { applyRefPrice(true); if (state.tab === 'coches') renderCoches(); else renderViaje(); }
     else if (g === 'vdemo') { const inp = $('vreg'); if (inp) inp.value = 'MD15 DEM'; lookupPlate('MD15 DEM'); }
     else if (g === 'vuse') usePlate();
     else if (g === 'print') printPlan();
@@ -379,11 +380,16 @@ function onClick(e) {
 }
 
 const num = (el) => parseFloat(el.value);
+/** Actualiza la pista de precio del asistente sin volver a pintar (no se pierde el foco). */
+function refreshRefHint() {
+  const el = $('w-refhint'); if (el) el.innerHTML = refHint();
+  const p = $('w-price'); if (p && state.priceAuto && document.activeElement !== p) p.value = curPrice();
+}
 function onInput(e) {
   const id = e.target.id;
   if (id === 'q') { state.q = e.target.value; state.qFocus = true; renderCoches(); }
-  else if (id === 'w-year') state.year = num(e.target);
-  else if (id === 'w-price') { if (state.country === 'uk') state.priceUK = num(e.target); else state.priceDE = num(e.target); }
+  else if (id === 'w-year') { state.year = num(e.target); if (state.year > 1900) { applyRefPrice(); refreshRefHint(); } }
+  else if (id === 'w-price') { state.priceAuto = false; refreshRefHint(); if (state.country === 'uk') state.priceUK = num(e.target); else state.priceDE = num(e.target); }
   else if (id === 'w-date') state.date = e.target.value;
   else if (id === 'faq-q') filterFaq();
   else if (id === 'ask-q') state.aQ = e.target.value;
@@ -396,9 +402,9 @@ function onChange(e) {
   else if (id === 'w-date') state.date = tg.value;
   else if (tg.getAttribute?.('data-chk')) { const ck = tg.getAttribute('data-chk'); if (tg.checked) state.checks[ck] = true; else delete state.checks[ck]; saveChecks(); refreshProgress(); }
   else if (id === 'x-pick') { state.pick = tg.value; renderViaje(); }
-  else if (id === 'x-year') { state.year = num(tg); renderViaje(); }
+  else if (id === 'x-year') { state.year = num(tg); applyRefPrice(); renderViaje(); }
   else if (id === 'x-co2') { state.co2 = num(tg); renderViaje(); }
-  else if (id === 'x-compare') { state.compare = num(tg); renderViaje(); $('x-compare')?.focus(); }
+  else if (id === 'x-compare') { state.compareAuto = false; state.compare = num(tg); renderViaje(); $('x-compare')?.focus(); }
   else if (id === 'ask-ctx') state.aUseCalc = tg.checked;
   else if (tg.getAttribute?.('data-cmp')) {
     const e2 = state.cmp[Number(tg.getAttribute('data-cmp'))], k = tg.getAttribute('data-k');

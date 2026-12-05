@@ -1,5 +1,5 @@
 /** Pestaña Viaje: asistente de preguntas y resultado. */
-import { state, activeSteps, pickList, curPrice, readInp } from '../state.js';
+import { state, activeSteps, pickList, curPrice, readInp, curEstimate } from '../state.js';
 import { esc, $, eur, eur2, n1, ic, EVICON, fmtDate, fmtDateTime, brandLogo } from '../util.js';
 import { MODELS } from '../data/models.js';
 import { SPAIN, CNAME, FUEL_LINK } from '../data/places.js';
@@ -109,7 +109,7 @@ function exportBox() {
 function worthBox(R, pl, inp, A) {
   const cmp = Number.isFinite(state.compare) && state.compare > 0 ? state.compare : null;
   let h = '<div class="sec"><h3 class="d">' + ic('scale', 22) + ' ¿Compensa importarlo?</h3><div class="card worth">' +
-    '<div class="row"><div class="field" style="flex:1;min-width:220px"><label for="x-compare">¿Cuánto cuesta uno igual en España? (€)</label><input type="number" id="x-compare" step="any" inputmode="decimal" placeholder="Ej.: ' + Math.round(pl.total * 1.15 / 100) * 100 + '" value="' + (cmp ?? '') + '"><span class="hint">Busca el mismo modelo, año y kilómetros parecidos en portales españoles y pon un precio típico.</span></div></div>';
+    '<div class="row"><div class="field" style="flex:1;min-width:220px"><label for="x-compare">¿Cuánto cuesta uno igual en España? (€)' + (state.compareAuto && cmp ? ' <span class="tagb">estimado</span>' : '') + '</label><input type="number" id="x-compare" step="any" inputmode="decimal" placeholder="Ej.: ' + Math.round(pl.total * 1.15 / 100) * 100 + '" value="' + (cmp ?? '') + '"><span class="hint">Busca el mismo modelo, año y kilómetros parecidos en portales españoles y pon un precio típico.</span></div></div>';
   if (!cmp) return h + '<p class="muted small">Pon el precio y te digo cuánto ahorras, hasta qué precio compensa y cuánto ofrecer al vendedor.</p></div></div>';
   const w = worthIt(inp, A, todayDate(), pl.key, cmp), cur = (n) => (w.currency === 'GBP' ? Math.round(n).toLocaleString('es-ES') + ' £' : eur(n));
   const verdict = { good: ['warn ok', 'Sí compensa'], mid: ['warn mid', 'Compensa por poco'], bad: ['warn bad', 'No compensa'] }[w.level];
@@ -123,7 +123,7 @@ function worthBox(R, pl, inp, A) {
     '<div class="tele"><div><div class="k">Precio pedido</div><div class="v">' + cur(inp.price) + '</div></div><div><div class="k">Compensa hasta</div><div class="v">' + cur(w.maxPrice) + '</div><div class="s">A partir de ahí, mejor comprar en España</div></div>' +
     '<div><div class="k">Ofrece como mucho</div><div class="v">' + cur(w.offer) + '</div><div class="s">Deja ' + eur(w.margin) + ' de margen para imprevistos</div></div></div>' +
     (inp.price > w.offer && w.offer > 0 ? '<p class="small">Para negociar: pedir una rebaja de ' + cur(inp.price - w.offer) + ' te deja con el margen recomendado.</p>' : '') +
-    '<p class="hint">Calculado con el plan “' + esc(pl.name) + '”. El precio español es el que pones tú: compáralo con anuncios reales.</p>';
+    '<p class="hint">Calculado con el plan “' + esc(pl.name) + '”. ' + (state.compareAuto ? 'El precio español es una estimación del precio medio de mercado: compáralo con anuncios reales y cámbialo.' : 'El precio español es el que pones tú: compáralo con anuncios reales.') + (!state.compareAuto ? ' <button type="button" class="lnkbtn" data-go="useref">Volver al precio medio</button>' : '') + '</p>';
   return h + '</div></div>';
 }
 
@@ -253,7 +253,7 @@ function stepBody(id) {
       shown.map((mk) => '<optgroup label="' + esc(mk) + '">' + MODELS.filter((x) => x.make === mk).map((x) => '<option value="' + x.id + '"' + (x.id === m.id ? ' selected' : '') + '>' + esc(x.make + ' ' + x.name) + '</option>').join('') + '</optgroup>').join('') + '</select></div>' +
       '<div class="field"><label for="w-variant">Versión</label><select id="w-variant">' + m.variants.map((x) => '<option value="' + x.id + '"' + (x.id === v.id ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="w-year">Año</label><input type="number" id="w-year" step="any" inputmode="numeric" value="' + state.year + '"></div>' +
-      '<div class="field"><label for="w-price">Precio (' + (uk ? '£' : '€') + ')</label><input type="number" id="w-price" step="any" inputmode="decimal" value="' + curPrice() + '"><span class="hint">Valor de ejemplo: pon el real.</span></div></div>' +
+      '<div class="field"><label for="w-price">Precio (' + (uk ? '£' : '€') + ')</label><input type="number" id="w-price" step="any" inputmode="decimal" value="' + curPrice() + '"><span class="hint" id="w-refhint">' + refHint() + '</span></div></div>' +
       '<p class="muted small">¿Dudas con el modelo? <button type="button" class="lnkbtn" data-tab="coches">Mira las fichas de coches</button>' + (uk ? ' · ¿Tienes la matrícula? <button type="button" class="lnkbtn" data-tab="coches">Rellénalo con datos oficiales</button>' : '') + (state.wBrand ? ' · <button type="button" class="lnkbtn" data-wbrand="">Ver todas las marcas</button>' : '') + '</p>', ''];
   }
   if (id === 'city') return ['¿Dónde vives?', '<div class="fgrid"><div class="field"><label for="w-city">Tu ciudad</label><select id="w-city">' + Object.keys(SPAIN).sort((a, b) => SPAIN[a].name.localeCompare(SPAIN[b].name, 'es')).map((k) => '<option value="' + k + '"' + (k === state.city ? ' selected' : '') + '>' + esc(SPAIN[k].name) + '</option>').join('') + '</select></div></div><p class="muted">Con esto calculo la ruta, los kilómetros, los vuelos y las gasolineras.</p>', ''];
@@ -285,4 +285,12 @@ export function renderViaje() {
   if (state.done) h = '<div class="row" style="justify-content:space-between"><h1 class="title d">Tu <em>viaje</em></h1><button type="button" class="btn ghost" data-go="back"><span>Cambiar respuestas</span></button></div>' + renderResult();
   else h = '<div><h1 class="title d">Dime dónde vives y <em>preparo tu viaje</em></h1><p class="lead">Unas preguntas rápidas y te calculo la ruta, las paradas, los horarios y el coste total con precios actualizados.</p></div>' + renderWizard();
   $('v-viaje').innerHTML = h;
+}
+
+/** Pista bajo el precio del asistente: precio medio de mercado para el coche y año elegidos. */
+export function refHint() {
+  const e = curEstimate(); if (!e) return 'Pon el precio del anuncio.';
+  const uk = state.country === 'uk', b = uk ? e.uk : e.de, f = (n) => uk ? n.toLocaleString('es-ES') + ' £' : eur(n);
+  return (state.priceAuto ? 'Precio medio de mercado para un ' + e.year + ' (' + f(b.low) + '–' + f(b.high) + '). Si tienes un anuncio, pon su precio.'
+    : 'Precio medio de mercado: ' + f(b.mid) + ' (' + f(b.low) + '–' + f(b.high) + '). <button type="button" class="lnkbtn" data-go="useref">Usar el precio medio</button>');
 }

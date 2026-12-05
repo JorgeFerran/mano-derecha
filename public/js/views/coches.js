@@ -1,5 +1,5 @@
 /** Pestaña Coches: matrícula británica, fichas con logos, favoritos y comparador. */
-import { state, readInp, CMP_MAX } from '../state.js';
+import { state, readInp, CMP_MAX, curEstimate, curPrice } from '../state.js';
 import { esc, $, ic, eur, brandLogo, fmtDate } from '../util.js';
 import { MODELS, CATS, ORIGIN_NAME } from '../data/models.js';
 import { MARKETS, MARKET_GROUPS, searchText } from '../data/markets.js';
@@ -127,7 +127,7 @@ export function renderCoches() {
     '<div class="cols"><div><h3 class="d" style="font-size:1.4rem;margin-bottom:8px">Puntos a revisar</h3><ul class="issues">' + v.issues.map((it) => '<li><span class="cat ' + it[0] + '">' + CATS[it[0]] + '</span><span>' + esc(it[1]) + '</span></li>').join('') + '</ul>' +
     '<p class="unverified" style="margin-top:12px">Orientativo: recopilado de fallos conocidos del modelo. Para un coche concreto, consulta su matrícula arriba.</p></div>' +
     '<div><h3 class="d" style="font-size:1.4rem;margin-bottom:8px">Antes de comprar en ' + (state.country === 'uk' ? 'UK' : 'Alemania') + '</h3><ul class="check">' + chk.map((c) => '<li><span>' + esc(c) + '</span></li>').join('') + '</ul></div></div>' +
-    buyLinks(m) + '<div><button type="button" class="btn" data-go="usecar"><span>Calcular el viaje con este coche ' + ic('arrow', 18) + '</span></button></div></div>';
+    marketPrice(m) + buyLinks(m) + '<div><button type="button" class="btn" data-go="usecar"><span>Calcular el viaje con este coche ' + ic('arrow', 18) + '</span></button></div></div>';
   h += marketsSection();
   h += comparator();
   $('v-coches').innerHTML = h;
@@ -153,4 +153,18 @@ function marketsSection() {
   return '<div class="sec"><h3 class="d">Dónde comprar</h3><p class="muted">Las mejores webs para encontrar coche de importación. Cambia el país arriba en el cálculo para ver primero las de Reino Unido o Alemania.</p>' +
     MARKET_GROUPS.map((gr) => '<details class="fold"' + ((gr.id === 'uk' && state.country === 'uk') || (gr.id === 'de' && state.country !== 'uk') ? ' open' : '') + '><summary>' + esc(gr.title) + '<span class="sm">' + MARKETS.filter((x) => x[0] === gr.id).length + ' webs</span></summary><div class="in"><p class="small muted">' + esc(gr.sub) + '</p><div class="mkts">' +
       MARKETS.filter((x) => x[0] === gr.id).map((x) => '<div class="mkt"><b>' + ext(x[2], esc(x[1]) + ' ↗', 'mlink') + '</b><span class="small">' + esc(x[3]) + '</span><span class="small muted">' + esc(x[4]) + '</span></div>').join('') + '</div></div></details>').join('') + '</div>';
+}
+
+/** Precio medio de mercado del coche y año elegidos en los tres países. */
+function marketPrice(m) {
+  const e = curEstimate(); if (!e) return '';
+  const A = getAssumptions(), gbp = (n) => n.toLocaleString('es-ES') + ' £';
+  const tile = (k, title, b, fmt, sub) => '<div class="ptile' + (k === state.country ? ' me' : '') + '"><div class="k">' + title + '</div><div class="v num">' + fmt(b.mid) + '</div><div class="s">' + fmt(b.low) + ' – ' + fmt(b.high) + (sub ? '<br>' + sub : '') + '</div></div>';
+  const ukEur = '≈ ' + eur(e.uk.mid * A.fx);
+  const used = state.priceAuto ? '<p class="small">El cálculo del viaje usa ya este precio medio. Cuando tengas un anuncio, pon su precio en el asistente.</p>'
+    : '<p class="small">Tu cálculo usa tu precio (' + (state.country === 'uk' ? gbp(curPrice()) : eur(curPrice())) + '). <button type="button" class="lnkbtn" data-go="useref">Usar el precio medio</button></p>';
+  return '<div class="buy"><h3 class="d" style="font-size:1.4rem;margin-bottom:4px">' + ic('scale', 20) + ' Precio medio de mercado · ' + e.year + '</h3>' +
+    '<p class="small muted">Lo que suele pedirse por un ' + esc(m.make + ' ' + m.name) + ' de ese año en buen estado y con kilómetros normales. Cambia el año en el asistente para recalcularlo.</p>' +
+    '<div class="ptiles">' + tile('uk', 'Reino Unido', e.uk, gbp, ukEur) + tile('de', 'Alemania', e.de, eur) + tile('es', 'España', e.es, eur, 'para comparar') + '</div>' + used +
+    '<p class="hint">' + (e.classic ? 'Clásico: el estado lo es todo; uno restaurado puede valer el doble que uno para restaurar. ' : '') + 'Estimación orientativa propia, revisada el ' + fmtDate(e.reviewed) + ', no son anuncios en vivo: confírmalo con los enlaces de abajo.</p></div>';
 }
