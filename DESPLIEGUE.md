@@ -43,6 +43,8 @@ En el servicio → **Variables → Raw Editor**, pega esto y rellénalo:
 
 ```
 NODE_ENV=production
+# Railway monta el disco como root: esto deja que la app escriba en /data
+RAILWAY_RUN_UID=0
 PUBLIC_URL=https://tudominio.es
 ADMIN_EMAILS=tu-correo@ejemplo.com
 
@@ -108,6 +110,7 @@ Cada `git push` a `main` vuelve a publicar la web sola en uno o dos minutos. Los
 
 | Síntoma | Causa probable |
 |---|---|
+| Error de permisos al abrir la base de datos (EACCES, /data) | Falta `RAILWAY_RUN_UID=0` en las variables. |
 | El despliegue no pasa el chequeo de salud | Falta el disco en `/data` o hay un error al arrancar: mira los registros. |
 | No puedo iniciar sesión | La web debe abrirse con `https://`. Comprueba `NODE_ENV=production` y que entras por el dominio correcto. |
 | No llegan correos | `MAIL_MODE=resend`, la clave de Resend y el dominio verificado en Resend. |
