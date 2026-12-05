@@ -4,6 +4,7 @@ import { requireAdmin } from './auth.js';
 import { ASSUMPTIONS } from '../public/js/data/assumptions.js';
 import { MODELS } from '../public/js/data/models.js';
 import { runAlerts } from './alerts.js';
+import { visitStats } from './visits.js';
 
 const REF = Object.fromEntries(ASSUMPTIONS.map((a) => [a.key, a]));
 const NAME = Object.fromEntries(MODELS.map((m) => [m.id, m.make + ' ' + m.name]));
@@ -37,6 +38,7 @@ export function adminRouter(db, config, prices) {
       alerts: one('SELECT COUNT(*) AS n FROM alerts WHERE active = 1').n,
       lookups30: usage('vehicle', 30),
       assistant30: usage('assistant', 30),
+      visits: visitStats(db),
       topModels: ranked,
       recentUsers: all('SELECT name, email, role, created_at AS createdAt, last_login_at AS lastLoginAt FROM users ORDER BY id DESC LIMIT 10'),
     });

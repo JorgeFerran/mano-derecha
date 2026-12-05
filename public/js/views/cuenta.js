@@ -105,11 +105,35 @@ function sharesBox() {
 }
 
 /* ---------- administración ---------- */
+const PAGE_NAME = { viaje: 'Viaje', coches: 'Coches', tramites: 'Trámites', ayuda: 'Ayuda', cuenta: 'Cuenta', compartido: 'Enlaces compartidos' };
+const DEVICE_NAME = { movil: 'Móvil', tablet: 'Tablet', ordenador: 'Ordenador' };
+const nf = (n) => Number(n || 0).toLocaleString('es-ES');
+
+/** Visitas: personas y páginas vistas, gráfica de 30 días y de dónde llegan. */
+function visitsBox(v) {
+  if (!v) return '';
+  const tile = (k, x) => '<div><div class="k">' + k + '</div><div class="v">' + nf(x.visitors) + '</div><div class="s">personas · ' + nf(x.views) + ' páginas vistas</div></div>';
+  const max = Math.max(1, ...v.daily.map((d) => d.visitors));
+  const dm = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
+  const bars = v.daily.map((d) => '<div class="vbar" title="' + dm(d.day) + ': ' + nf(d.visitors) + ' personas · ' + nf(d.views) + ' páginas"><i style="height:' + (d.visitors ? Math.max(3, Math.round(d.visitors / max * 100)) : 0) + '%"></i></div>').join('');
+  const list = (title, rows, name, key) => '<div class="card"><b>' + title + '</b>' + (rows.length ? '<table class="dat small"><tbody>' +
+    rows.map((r) => '<tr><td>' + esc(name(r)) + '</td><td class="r">' + nf(r[key]) + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted small">Aún no hay datos.</p>') + '</div>';
+  return '<h4 class="d vtitle">Visitas</h4><div class="tele">' + tile('Hoy', v.today) + tile('Últimos 7 días', v.d7) + tile('Últimos 30 días', v.d30) + '</div>' +
+    '<div class="card vchart"><div class="row" style="justify-content:space-between"><b>Personas por día</b><span class="muted small">Máximo: ' + nf(max === 1 && !v.daily.some((d) => d.visitors) ? 0 : max) + '</span></div>' +
+    '<div class="vbars" role="img" aria-label="Personas por día en los últimos 30 días">' + bars + '</div>' +
+    '<div class="vaxis"><span>' + dm(v.daily[0].day) + '</span><span>' + dm(v.daily[15].day) + '</span><span>Hoy</span></div></div>' +
+    '<div class="threecol">' + list('Secciones más vistas (30 d)', v.pages, (r) => PAGE_NAME[r.page] || r.page, 'views') +
+    list('De dónde llegan (30 d)', v.sources, (r) => r.source, 'n') +
+    list('Dispositivo (30 d)', v.devices, (r) => DEVICE_NAME[r.device] || r.device, 'n') + '</div>' +
+    '<p class="muted small">Cada persona cuenta una vez al día. Sin cookies y sin guardar direcciones IP; no se cuentan robots ni a quien pide no ser rastreado.</p>';
+}
+
 function adminBox() {
   const p = state.prices, a = state.admin, dis = state.busy ? ' disabled' : '';
   let h = '<div class="sec"><h3 class="d">Panel de administración</h3>';
   if (!a) return h + '<div class="card"><button type="button" class="btn ghost" data-go="adminload"' + dis + '><span>' + ic('refresh', 18) + ' Cargar métricas y precios</span></button></div></div>';
   const tile = (k, v, s) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
+  h += visitsBox(a.visits);
   h += '<div class="tele">' + tile('Usuarios', a.users.total, '+' + a.users.last7 + ' esta semana · ' + a.users.active7 + ' activos') + tile('Cálculos', a.calculations, a.favorites + ' favoritos') +
     tile('Matrículas (30 d)', a.lookups30, '') + tile('Asistente (30 d)', a.assistant30, '') + tile('Enlaces', a.shares.n, a.shares.views + ' visitas') + tile('Avisos activos', a.alerts, a.sessions + ' sesiones abiertas') + '</div>';
   h += '<div class="twocol"><div class="card"><b>Modelos más populares</b>' + (a.topModels.length ? '<table class="dat small"><thead><tr><th>Modelo</th><th class="r">Fav.</th><th class="r">Cálc.</th><th class="r">Matr.</th></tr></thead><tbody>' +

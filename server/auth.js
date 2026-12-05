@@ -37,6 +37,10 @@ export function createAuth(db, config) {
     useReset: db.prepare("UPDATE password_resets SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL"),
   };
 
+  // Las cuentas creadas antes de añadir su correo a ADMIN_EMAILS también pasan a administrador.
+  const promote = db.prepare("UPDATE users SET role = 'admin' WHERE email = ? AND role <> 'admin'");
+  for (const e of config.adminEmails || []) promote.run(e);
+
   const loginByEmail = rateLimiter(db, { windowMs: 15 * 60e3, max: 5 });
   const loginByIp = rateLimiter(db, { windowMs: 15 * 60e3, max: 30 });
   const forgotByIp = rateLimiter(db, { windowMs: 60 * 60e3, max: 5 });

@@ -117,6 +117,21 @@ const MIGRATIONS = [
      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
    );`,
+  // 4: visitas sin cookies (resumen diario anónimo, ver server/visits.js).
+  `CREATE TABLE visits (
+     day TEXT NOT NULL,                 -- AAAA-MM-DD (UTC)
+     visitor TEXT NOT NULL,             -- hash con clave diaria; no se guarda la IP
+     page TEXT NOT NULL,
+     device TEXT NOT NULL,
+     n INTEGER NOT NULL DEFAULT 1,
+     PRIMARY KEY (day, visitor, page)
+   );
+   CREATE TABLE visit_sources (
+     day TEXT NOT NULL,
+     source TEXT NOT NULL,
+     n INTEGER NOT NULL DEFAULT 1,
+     PRIMARY KEY (day, source)
+   );`,
 ];
 
 export function openDb(file) {

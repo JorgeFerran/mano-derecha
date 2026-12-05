@@ -10,6 +10,7 @@ import { assistantRouter } from './assistant.js';
 import { alertsRouter } from './alerts.js';
 import { adminRouter } from './admin.js';
 import { httpsOnly, siteRouter } from './site.js';
+import { visitsRouter } from './visits.js';
 
 /** Construye la app Express. Recibe dependencias para poder probarla sin red ni disco. */
 export function buildApp({ db, config, prices, vehicles = createVehicleService(config), anthropic }) {
@@ -53,6 +54,7 @@ export function buildApp({ db, config, prices, vehicles = createVehicleService(c
   api.use('/shares', sharesRouter(db, config));
   api.use('/assistant', assistantRouter(db, config, { client: anthropic }));
   api.use('/admin', adminRouter(db, config, prices));
+  api.use('/visit', visitsRouter(db));
 
   api.get('/prices', (req, res) => res.json(prices.current()));
   api.post('/prices/refresh', requireAdmin, async (req, res) => {

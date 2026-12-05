@@ -19,8 +19,18 @@ const RENDER = { viaje: renderViaje, coches: renderCoches, tramites: renderTrami
 
 function render() { RENDER[state.tab](); if (state.tab === 'viaje') saveInputsLocal(); }
 
+/** Cuenta la visita a una sección (sin cookies; ver server/visits.js). Solo una vez por sección y carga. */
+const seen = new Set();
+function countVisit(page) {
+  if (seen.has(page) || location.hostname === 'localhost' && !/[?&]contar/.test(location.search)) return;
+  const first = !seen.size; seen.add(page);
+  fetch('/api/visit', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ page, first, ref: first ? document.referrer : '' }) }).catch(() => {});
+}
+
 function setTab(t, noHash) {
   if (!TABS.includes(t)) t = 'viaje';
+  countVisit(state.shared && t === 'viaje' ? 'compartido' : t);
   if (t !== state.tab) { state.authMsg = ''; state.authErr = ''; }
   // Portada grande solo al empezar; si ya hay un viaje en marcha, franja pequeña para ir al grano.
   if (t !== state.tab || !$('hero').innerHTML) renderHero(t, t === 'viaje' && (state.done || state.editing || state.step > 0));

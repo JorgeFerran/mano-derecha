@@ -479,3 +479,14 @@ footer.legal{border-top:1px solid var(--line);padding-top:22px}
   .hkick::before{width:22px}
   .hcredit{max-width:92%;left:14px;right:auto}
 }
+/* visitas en el panel de administración */
+.vtitle{margin:6px 0 10px;font-size:1.2rem;text-transform:uppercase}
+.vchart{margin-top:12px}
+.vbars{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;align-items:end;height:140px;margin-top:12px;border-bottom:1px solid var(--line)}
+.vbar{height:100%;display:flex;align-items:flex-end}
+.vbar i{display:block;width:100%;background:var(--red);border-radius:2px 2px 0 0}
+.vbar:hover i{background:var(--red-t)}
+.vaxis{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);margin-top:4px}
+.threecol{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 8px}
+.threecol .card{margin:0}
+.tele .v{font-style:normal}

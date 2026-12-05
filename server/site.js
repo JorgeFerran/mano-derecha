@@ -53,6 +53,7 @@ function legalPage(page, config, url) {
 <li><b>Cuenta</b>: nombre, correo electrónico y contraseña (guardada cifrada con un hash; nadie puede leerla).</li>
 <li><b>Lo que guardas</b>: cálculos de viaje, coches favoritos, lista de trámites, avisos y enlaces compartidos.</li>
 <li><b>Seguridad</b>: la dirección IP y el navegador de cada sesión abierta, y los intentos de inicio de sesión, para evitar accesos indebidos.</li>
+<li><b>Visitas</b>: para saber cuánta gente usa la web contamos las visitas sin cookies. Con la IP y el navegador se calcula un código que cambia cada día y no permite saber quién eres; la IP no se guarda. Solo guardamos el día, la sección vista, el tipo de dispositivo y la web de la que llegas. Si tu navegador pide no ser rastreado, no se cuenta.</li>
 <li><b>Asistente</b>: si usas «Pregunta lo que quieras», tu pregunta (y, si lo marcas, tu cálculo) se envía a Anthropic para generar la respuesta. No envíes datos personales en la pregunta.</li>
 </ul>
 <h2>Para qué y con qué base</h2>
