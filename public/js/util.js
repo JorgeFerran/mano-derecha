@@ -1,5 +1,6 @@
 /** Utilidades de interfaz: escapado, formato, iconos y logos. */
 import { BRANDS } from './data/brands.js';
+import { CAR_IMAGES } from './data/car-images.js';
 
 export function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 export const $ = (id) => document.getElementById(id);
@@ -62,4 +63,26 @@ export function brandLogo(make, size = 32, cls = '') {
       '<text x="12" y="12" dy=".36em" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-style="italic" font-size="' + (b.mono.length > 1 ? 10 : 13) + '" fill="#fff">' + esc(b.mono) + '</text></svg></span>';
   }
   return '<span class="blogo ' + cls + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="' + b.hex + '" d="' + b.d + '"/></svg></span>';
+}
+
+/** Miniatura de Wikimedia del ancho pedido (tamaños estándar: 330, 500, 960, 1280, 1920). */
+export const photoUrl = (src, w) => String(src).replace(/\/(\d+)px-([^/]+)$/, '/' + w + 'px-$2');
+
+/** Miniatura para las tarjetas de modelo: foto con el logo encima, o el logo si no hay foto. */
+export function carThumb(m) {
+  const p = CAR_IMAGES[m.id];
+  return '<span class="mphoto' + (p ? '' : ' nophoto') + '">' + (p ? '<img class="carimg" src="' + esc(photoUrl(p.src, 500)) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">' : '') + brandLogo(m.make, p ? 30 : 56) + '</span>';
+}
+
+/**
+ * Foto de referencia del modelo (Wikimedia Commons) con su crédito, o un panel con el logo si no hay foto.
+ * Si la imagen no carga (sin conexión), app.js cambia la figura al panel con el logo.
+ */
+export function carPhoto(m, cls = '') {
+  const p = CAR_IMAGES[m.id];
+  const fallback = '<div class="cfall">' + brandLogo(m.make, 88) + '</div>';
+  if (!p) return '<figure class="carphoto nophoto ' + cls + '">' + fallback + '</figure>';
+  const credit = 'Foto: ' + esc(p.author) + ' · <a href="' + esc(p.href) + '" target="_blank" rel="noopener noreferrer">' + esc(p.license || 'Wikimedia Commons') + '</a>';
+  return '<figure class="carphoto ' + cls + '">' + fallback + '<img class="carimg" src="' + esc(photoUrl(p.src, cls === 'big' ? 1280 : 960)) + '" alt="' + esc(m.make + ' ' + m.name) + '" width="' + (p.w || 960) + '" height="' + (p.h || 540) + '" decoding="async" referrerpolicy="no-referrer">' +
+    '<figcaption>' + credit + '</figcaption></figure>';
 }

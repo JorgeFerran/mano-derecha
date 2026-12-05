@@ -7,20 +7,18 @@
 <meta name="description" content="Calcula el viaje, los impuestos y los trámites para traer un coche de Reino Unido o Alemania a España.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,700;1,800&family=Michroma&display=swap">
 <link rel="stylesheet" href="/css/styles.css">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#e10b2b">
+<meta name="theme-color" content="#050505">
 <link rel="icon" href="/img/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
 <div id="app">
-<div class="flag" aria-hidden="true"></div>
-<div class="wrap">
-<header class="top">
-<div class="logo d"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13M13 5l4 4-4 4M20 15H7M11 11l-4 4 4 4"/></svg></span>Mano Derecha</div>
+<header class="top"><div class="wrap topin">
+<div class="logo"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13M13 5l4 4-4 4M20 15H7M11 11l-4 4 4 4"/></svg></span>Mano Derecha</div>
 <nav class="nav" aria-label="Secciones">
 <button type="button" class="nv" id="t-viaje"><span>Viaje</span></button>
 <button type="button" class="nv" id="t-coches"><span>Coches</span></button>
@@ -28,7 +26,9 @@
 <button type="button" class="nv" id="t-ayuda"><span>Ayuda</span></button>
 <button type="button" class="nv acct" id="t-cuenta"><span>Entrar</span></button>
 </nav>
-</header>
+</div></header>
+<section class="hero big" id="hero" aria-label="Portada"></section>
+<div class="wrap">
 <div class="offline" id="offline" role="status" hidden>Sin conexión: puedes seguir usando tu último viaje, la guía y las fichas. Los precios son los últimos que se descargaron.</div>
 <main>
 <section class="view" id="v-viaje"></section>

@@ -6,7 +6,7 @@
  *  - El resto de /api (cuenta, datos guardados) nunca se guarda en caché.
  * Cambia VERSION al publicar cambios grandes para limpiar las cachés viejas.
  */
-const VERSION = 'md-v6';
+const VERSION = 'md-v7';
 const SHELL = ['/', '/css/styles.css', '/js/app.js', '/manifest.webmanifest', '/img/icon-192.png'];
 // En local (desarrollo) siempre se pide primero a la red para ver los cambios al momento.
 const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);

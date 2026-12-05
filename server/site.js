@@ -63,6 +63,7 @@ function legalPage(page, config, url) {
 <li>El servicio de envío de correo, para los avisos y la recuperación de contraseña.</li>
 <li>Anthropic, solo si usas el asistente.</li>
 <li>Google Fonts, que sirve los tipos de letra y recibe tu dirección IP al cargar la página.</li>
+<li>Wikimedia Commons, que sirve las fotos de los coches y recibe tu dirección IP al mostrarlas.</li>
 </ul>
 <p>Algunos de estos proveedores pueden estar fuera del Espacio Económico Europeo; en ese caso la transferencia se ampara en cláusulas contractuales tipo de la Comisión Europea o en una decisión de adecuación.</p>
 <h2>Cuánto tiempo</h2>

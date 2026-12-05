@@ -243,3 +243,23 @@ test('un coche más nuevo vale más; un clásico no se deprecia', () => {
   // el año se ajusta a los años de la versión
   assert.equal(estimatePrice(mx5, nd, 1990, 2026).year, 2015);
 });
+
+/* ---------- matrícula española ---------- */
+import { parseEsPlate, analyseKm } from '../public/js/engine/esplate.js';
+test('reconoce los formatos de matrícula española', () => {
+  assert.deepEqual([parseEsPlate('1234 bcd').display, parseEsPlate('1234 bcd').kind], ['1234 BCD', 'modern']);
+  assert.equal(parseEsPlate('E-1234-BCD').reg, '1234BCD');
+  assert.equal(parseEsPlate('1234 ABC').ok, false); // las actuales no llevan vocales
+  const old = parseEsPlate('m-1234-ab');
+  assert.equal(old.kind, 'provincial'); assert.equal(old.province, 'Madrid'); assert.equal(old.display, 'M-1234-AB');
+  assert.equal(parseEsPlate('H 1234 BCD').kind, 'historic');
+  assert.equal(parseEsPlate('XX-1234').ok, false);
+  assert.equal(parseEsPlate('').ok, false);
+});
+test('analiza los kilómetros de las ITV', () => {
+  const ok = analyseKm([{ date: '2020-03-01', km: 40000 }, { date: '2022-03-01', km: 60000 }, { date: '2024-03-01', km: 80000 }], new Date('2025-01-01'));
+  assert.equal(ok.level, 'ok'); assert.equal(ok.kmYear, 10000); assert.equal(ok.tests[0].km, 80000);
+  const down = analyseKm([{ date: '2024-03-01', km: 50000 }, { date: '2020-03-01', km: 40000 }, { date: '2022-03-01', km: 90000 }], new Date('2025-01-01'));
+  assert.equal(down.level, 'bad');
+  assert.ok(analyseKm([{ date: '', km: 5 }, { date: '2024-01-01', km: NaN }]).n === 0);
+});

@@ -1,6 +1,6 @@
 /** Pestaña Viaje: asistente de preguntas y resultado. */
 import { state, activeSteps, pickList, curPrice, readInp, curEstimate } from '../state.js';
-import { esc, $, eur, eur2, n1, ic, EVICON, fmtDate, fmtDateTime, brandLogo } from '../util.js';
+import { esc, $, eur, eur2, n1, ic, EVICON, fmtDate, fmtDateTime, brandLogo, carPhoto } from '../util.js';
 import { MODELS } from '../data/models.js';
 import { SPAIN, CNAME, FUEL_LINK } from '../data/places.js';
 import { ASSUMPTIONS } from '../data/assumptions.js';
@@ -254,7 +254,7 @@ function stepBody(id) {
       '<div class="field"><label for="w-variant">Versión</label><select id="w-variant">' + m.variants.map((x) => '<option value="' + x.id + '"' + (x.id === v.id ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="w-year">Año</label><input type="number" id="w-year" step="any" inputmode="numeric" value="' + state.year + '"></div>' +
       '<div class="field"><label for="w-price">Precio (' + (uk ? '£' : '€') + ')</label><input type="number" id="w-price" step="any" inputmode="decimal" value="' + curPrice() + '"><span class="hint" id="w-refhint">' + refHint() + '</span></div></div>' +
-      '<p class="muted small">¿Dudas con el modelo? <button type="button" class="lnkbtn" data-tab="coches">Mira las fichas de coches</button>' + (uk ? ' · ¿Tienes la matrícula? <button type="button" class="lnkbtn" data-tab="coches">Rellénalo con datos oficiales</button>' : '') + (state.wBrand ? ' · <button type="button" class="lnkbtn" data-wbrand="">Ver todas las marcas</button>' : '') + '</p>', ''];
+      carPhoto(m, 'mid') + '<p class="muted small">¿Dudas con el modelo? <button type="button" class="lnkbtn" data-tab="coches">Mira las fichas de coches</button>' + (uk ? ' · ¿Tienes la matrícula? <button type="button" class="lnkbtn" data-tab="coches">Rellénalo con datos oficiales</button>' : '') + (state.wBrand ? ' · <button type="button" class="lnkbtn" data-wbrand="">Ver todas las marcas</button>' : '') + '</p>', ''];
   }
   if (id === 'city') return ['¿Dónde vives?', '<div class="fgrid"><div class="field"><label for="w-city">Tu ciudad</label><select id="w-city">' + Object.keys(SPAIN).sort((a, b) => SPAIN[a].name.localeCompare(SPAIN[b].name, 'es')).map((k) => '<option value="' + k + '"' + (k === state.city ? ' selected' : '') + '>' + esc(SPAIN[k].name) + '</option>').join('') + '</select></div></div><p class="muted">Con esto calculo la ruta, los kilómetros, los vuelos y las gasolineras.</p>', ''];
   if (id === 'date') { const min = isoDate(addDays(todayDate(), 1)); return ['¿Qué día recoges el coche?', '<div class="fgrid"><div class="field"><label for="w-date">Día de recogida</label><input type="date" id="w-date" min="' + min + '" value="' + state.date + '"></div></div><p class="muted">Vuelas ese día, recoges y revisas el coche, y sales al día siguiente.</p>', '']; }

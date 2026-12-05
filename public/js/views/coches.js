@@ -1,8 +1,9 @@
 /** Pestaña Coches: matrícula británica, fichas con logos, favoritos y comparador. */
 import { state, readInp, CMP_MAX, curEstimate, curPrice } from '../state.js';
-import { esc, $, ic, eur, brandLogo, fmtDate } from '../util.js';
+import { esc, $, ic, eur, brandLogo, fmtDate, carPhoto, carThumb } from '../util.js';
 import { MODELS, CATS, ORIGIN_NAME } from '../data/models.js';
 import { MARKETS, MARKET_GROUPS, searchText } from '../data/markets.js';
+import { analyseKm } from '../engine/esplate.js';
 import { CHECK_UK, CHECK_DE } from '../data/guide.js';
 import { SPAIN } from '../data/places.js';
 import { findModel, findVariant, energyType, getAssumptions, compareCars } from '../engine/plan.js';
@@ -69,8 +70,14 @@ function vehicleReport(d) {
   return h + '</div>';
 }
 
+function plateTabs() {
+  const t = (k, label) => '<button type="button" class="chip" data-go="plate-' + k + '" aria-pressed="' + (state.plateCo === k) + '">' + label + '</button>';
+  return '<div class="row" role="group" aria-label="País de la matrícula">' + t('uk', 'Matrícula británica') + t('es', 'Matrícula española') + '</div>';
+}
+
 function plateCard() {
-  return '<div class="card"><div class="row" style="justify-content:space-between"><div><h2 class="d" style="font-size:1.8rem">' + ic('search', 22) + ' Comprueba un coche británico</h2><p class="muted small">Con la matrícula sacamos los datos oficiales (CO₂, año, MOT) y el historial de kilómetros para detectar manipulaciones.</p></div></div>' +
+  if (state.plateCo === 'es') return esPlateCard();
+  return '<div class="card">' + plateTabs() + '<div class="row" style="justify-content:space-between"><div><h2 class="d" style="font-size:1.8rem">' + ic('search', 22) + ' Comprueba un coche británico</h2><p class="muted small">Con la matrícula sacamos los datos oficiales (CO₂, año, MOT) y el historial de kilómetros para detectar manipulaciones.</p></div></div>' +
     '<form data-form="vehicle" class="row" novalidate><div class="field" style="flex:1;min-width:180px"><label for="vreg">Matrícula británica</label><input id="vreg" name="reg" class="ukplate-in" autocomplete="off" spellcheck="false" maxlength="10" placeholder="AB12 CDE" value="' + esc(state.vReg) + '"></div>' +
     '<button type="submit" class="btn" style="align-self:end"' + (state.vBusy ? ' disabled' : '') + '><span>' + (state.vBusy ? 'Consultando…' : 'Consultar') + '</span></button></form>' +
     '<p class="hint">¿Solo quieres verlo? Prueba con <button type="button" class="lnkbtn" data-go="vdemo">MD15 DEM</button> (coche de ejemplo).</p>' +
@@ -115,12 +122,12 @@ export function renderCoches() {
     MAKES.map((mk) => '<button type="button" class="brand" data-brand="' + esc(mk) + '" aria-pressed="' + (state.brand === mk) + '">' + brandLogo(mk, 30) + esc(mk) + ' <small>' + MODELS.filter((x) => x.make === mk).length + '</small></button>').join('') + '</div>';
   h += '<div class="row"><div class="searchrow" style="flex:1"><label class="hint" for="q">Buscar</label><input type="search" id="q" placeholder="Marca o modelo: Mazda, Golf, Tesla…" value="' + esc(state.q) + '"></div>' +
     (state.user ? '<button type="button" class="chip" data-go="onlyfavs" aria-pressed="' + state.onlyFavs + '">' + ic('star', 14, state.onlyFavs) + ' Solo favoritos (' + state.favorites.length + ')</button>' : '') + '</div>';
-  h += '<div class="models">' + (list.length ? list.map((x) => '<button type="button" class="mcard" data-model="' + x.id + '" aria-pressed="' + (x.id === state.modelId) + '">' + brandLogo(x.make, 40) + '<span class="make">' + esc(x.make) + (fav.has(x.id) ? ' <span class="favdot" aria-label="Favorito">★</span>' : '') + '</span><span class="name">' + esc(x.name) + '</span><span class="small muted num">' + esc(x.span) + '</span></button>').join('') :
+  h += '<div class="models">' + (list.length ? list.map((x) => '<button type="button" class="mcard" data-model="' + x.id + '" aria-pressed="' + (x.id === state.modelId) + '">' + carThumb(x) + '<span class="make">' + esc(x.make) + (fav.has(x.id) ? ' <span class="favdot" aria-label="Favorito">★</span>' : '') + '</span><span class="name">' + esc(x.name) + '</span><span class="small muted num">' + esc(x.span) + '</span></button>').join('') :
     '<div class="empty" style="grid-column:1/-1">' + (state.onlyFavs ? 'Aún no tienes favoritos. Marca la estrella en la ficha de un coche.' : 'No tenemos “' + esc(state.q) + '” todavía.') + '</div>') + '</div>';
   const favBtn = state.user ? '<button type="button" class="btn ghost" data-go="fav" aria-pressed="' + isFav + '"><span>' + ic('star', 18, isFav) + (isFav ? ' En favoritos' : ' Añadir a favoritos') + '</span></button>' :
     '<button type="button" class="lnkbtn" data-tab="cuenta">Inicia sesión para guardar favoritos</button>';
   const cmpBtn = '<button type="button" class="btn ghost" data-go="cmpadd"' + (inCmp || state.cmp.length >= CMP_MAX ? ' disabled' : '') + '><span>' + ic('scale', 18) + (inCmp ? ' En el comparador' : state.cmp.length >= CMP_MAX ? ' Comparador lleno' : ' Añadir al comparador') + '</span></button>';
-  h += '<div class="card"><div class="dhead"><div class="brandhead">' + brandLogo(m.make, 72) + '<div><p class="muted small d" style="font-style:italic">' + esc(m.make) + '</p><h2 class="d" style="font-size:2.4rem">' + esc(m.name) + '</h2><p class="muted" style="margin-top:6px;max-width:60ch">' + esc(m.blurb) + '</p></div></div>' +
+  h += '<div class="card detail">' + carPhoto(m, 'big') + '<div class="dhead"><div class="brandhead">' + brandLogo(m.make, 72) + '<div><p class="muted small d" style="font-style:italic">' + esc(m.make) + '</p><h2 class="d" style="font-size:2.4rem">' + esc(m.name) + '</h2><p class="muted" style="margin-top:6px;max-width:60ch">' + esc(m.blurb) + '</p></div></div>' +
     '<div style="display:grid;gap:10px;justify-items:start"><div class="gauge r' + m.rust + '"><span class="small"><b>Riesgo de óxido: ' + rl + '</b></span><span class="seg">' + [1, 2, 3].map((i) => '<i class="' + (i <= m.rust ? 'on' : '') + '"></i>').join('') + '</span></div>' + favBtn + cmpBtn + '</div></div>' +
     '<div class="row" role="group" aria-label="Versión">' + m.variants.map((x) => '<button type="button" class="chip" data-variant="' + x.id + '" aria-pressed="' + (x.id === v.id) + '">' + esc(x.label) + '</button>').join('') + '</div>' +
     '<div class="specs"><div class="spec"><div class="k">Años</div><div class="v num">' + v.y[0] + '–' + (v.y[1] >= thisYear() ? 'hoy' : v.y[1]) + '</div></div><div class="spec"><div class="k">Motor</div><div class="v">' + esc(v.engine) + '</div></div><div class="spec"><div class="k">Energía</div><div class="v">' + FUEL_NAME[energyType(v)] + '</div></div><div class="spec"><div class="k">Potencia</div><div class="v num">' + esc(v.hp) + '</div></div><div class="spec"><div class="k">CO₂ ' + (v.co2approx ? 'aprox.' : '') + '</div><div class="v num">' + v.co2 + ' g/km</div></div><div class="spec"><div class="k">Norma</div><div class="v">' + esc(v.euro) + '</div></div><div class="spec"><div class="k">Origen</div><div class="v">' + (ORIGIN_NAME[m.origin] || m.origin) + '</div></div></div>' +
@@ -167,4 +174,43 @@ function marketPrice(m) {
     '<p class="small muted">Lo que suele pedirse por un ' + esc(m.make + ' ' + m.name) + ' de ese año en buen estado y con kilómetros normales. Cambia el año en el asistente para recalcularlo.</p>' +
     '<div class="ptiles">' + tile('uk', 'Reino Unido', e.uk, gbp, ukEur) + tile('de', 'Alemania', e.de, eur) + tile('es', 'España', e.es, eur, 'para comparar') + '</div>' + used +
     '<p class="hint">' + (e.classic ? 'Clásico: el estado lo es todo; uno restaurado puede valer el doble que uno para restaurar. ' : '') + 'Estimación orientativa propia, revisada el ' + fmtDate(e.reviewed) + ', no son anuncios en vivo: confírmalo con los enlaces de abajo.</p></div>';
+}
+
+/* ---------- matrícula española ---------- */
+const DGT_INFORME = 'https://sede.dgt.gob.es/es/vehiculos/informacion-de-vehiculos/informe-de-un-vehiculo/';
+const DGT_AYUDA = 'https://sede.dgt.gob.es/es/vehiculos/informacion-de-vehiculos/informe-de-un-vehiculo/ayuda-para-interpretar-el-informe-del-vehiculo/index.html';
+
+function esPlateCard() {
+  const p = state.esPlate;
+  let h = '<div class="card">' + plateTabs() + '<div><h2 class="d" style="font-size:1.8rem">' + ic('search', 22) + ' Comprueba un coche español</h2>' +
+    '<p class="muted small">Para comparar con un coche en venta en España. La DGT no tiene una consulta gratuita con los kilómetros: salen en su <b>Informe completo</b> (de pago, unos 9 €). Te guiamos para pedirlo y analizamos sus kilómetros aquí.</p></div>' +
+    '<form data-form="esplate" class="row" novalidate><div class="field" style="flex:1;min-width:180px"><label for="esreg">Matrícula española</label><input id="esreg" name="reg" class="esplate-in" autocomplete="off" spellcheck="false" maxlength="12" placeholder="1234 BCD" value="' + esc(state.esReg) + '"></div>' +
+    '<button type="submit" class="btn" style="align-self:end"><span>Comprobar</span></button></form>';
+  if (p && !p.ok) h += '<div class="warn bad" role="alert"><b>Revisa la matrícula</b><span>' + esc(p.error) + '</span></div>';
+  if (p && p.ok) {
+    h += '<div class="vrep"><div class="row"><span class="esplate"><i>E</i>' + esc(p.display) + '</span><div><b class="d" style="font-size:1.4rem">' + esc(p.kind === 'modern' ? 'Matrícula nacional' : p.kind === 'historic' ? 'Vehículo histórico' : 'Matrícula provincial · ' + p.province) + '</b><div class="muted small">' + esc(p.note) + '</div></div></div>' +
+      '<ol class="steps">' +
+      '<li><b>Pide el Informe completo de la DGT</b> con esta matrícula. Trae el historial de ITV con los kilómetros, los titulares que ha tenido, si tiene cargas o embargos y si está dado de baja. Necesitas Cl@ve, certificado digital o DNI electrónico.' +
+      '<div class="row" style="margin-top:6px"><a class="btn ghost" href="' + DGT_INFORME + '" target="_blank" rel="noopener noreferrer"><span>Ir a la sede de la DGT ↗</span></a><button type="button" class="chip" data-go="escopy">Copiar matrícula</button>' + (state.esCopied ? '<span class="small muted" role="status">Copiada</span>' : '') + '</div>' +
+      '<span class="hint">El informe reducido es gratis pero no trae kilómetros. <a href="' + DGT_AYUDA + '" target="_blank" rel="noopener noreferrer">Cómo leer el informe ↗</a></span></li>' +
+      '<li><b>Copia aquí los kilómetros de cada ITV</b> (apartado de inspecciones del informe) y te decimos si cuadran.</li></ol>' + esKmBox() + '</div>';
+  }
+  return h + '</div>';
+}
+
+function esKmBox() {
+  const rows = state.esKm;
+  let h = '<div class="card"><div class="eskm">' + rows.map((r, i) => '<div class="row eskmrow"><label>Fecha de la ITV<input type="date" data-eskm="' + i + '" data-k="date" value="' + esc(r.date || '') + '"></label>' +
+    '<label>Kilómetros<input type="number" min="0" step="1" inputmode="numeric" data-eskm="' + i + '" data-k="km" value="' + (Number.isFinite(r.km) ? r.km : '') + '"></label>' +
+    '<button type="button" class="lnkbtn" data-eskm-del="' + i + '" aria-label="Quitar la lectura ' + (i + 1) + '">Quitar</button></div>').join('') + '</div>' +
+    '<div class="row"><button type="button" class="btn ghost" data-go="eskmadd"><span>+ Añadir ITV</span></button>' + (rows.length ? '' : '<span class="small muted">Añade al menos dos para ver la evolución.</span>') + '</div>';
+  const a = analyseKm(rows);
+  if (a.n >= 2) {
+    const lv = { ok: ['warn ok', 'Los kilómetros cuadran'], mid: ['warn mid', 'Revisa estos puntos'], bad: ['warn bad', 'Ojo con este coche'] }[a.level];
+    h += '<div class="tele"><div><div class="k">ITV con km</div><div class="v">' + a.n + '</div></div><div><div class="k">Km al año</div><div class="v">' + (a.kmYear != null ? a.kmYear.toLocaleString('es-ES') : '—') + '</div></div><div><div class="k">Último km</div><div class="v num">' + a.lastKm.toLocaleString('es-ES') + '</div></div></div>';
+    h += a.flags.length ? '<div class="warns">' + a.flags.map((f) => '<div class="warn ' + f[0] + '"><b>' + esc(f[1]) + '</b><span>' + esc(f[2]) + '</span></div>').join('') + '</div>'
+      : '<div class="' + lv[0] + '"><b>' + lv[1] + '</b><span>Suben de forma coherente. Compara el último dato con lo que marca hoy el cuadro.</span></div>';
+    h += kmChart(a.tests) + '<p class="hint">Kilómetros de cada ITV. Un punto rojo grande indica que bajaron respecto a la anterior.</p>';
+  }
+  return h + '</div>';
 }

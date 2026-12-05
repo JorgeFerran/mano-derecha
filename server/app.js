@@ -28,7 +28,8 @@ export function buildApp({ db, config, prices, vehicles = createVehicleService(c
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
         "font-src https://fonts.gstatic.com",
-        "img-src 'self' data:",
+        // Fotos de los modelos: Wikimedia Commons (licencias libres, con crédito)
+        "img-src 'self' data: https://upload.wikimedia.org",
         "connect-src 'self'",
         "frame-ancestors 'none'",
         "base-uri 'self'",

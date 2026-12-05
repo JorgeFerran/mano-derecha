@@ -16,6 +16,8 @@ export const state = {
   authMode: 'login', resetToken: null, authMsg: '', authErr: '', busy: false, sessions: null, saveMsg: '',
   // coches: filtro por marca, matrícula y comparador
   brand: '', wBrand: '', vReg: '', vData: null, vErr: '', vBusy: false, cmp: [],
+  // matrícula española: formato y kilómetros copiados del informe de la DGT
+  plateCo: 'uk', esReg: '', esPlate: null, esKm: [], esCopied: false,
   // compartir, exportar y enlaces abiertos
   shareUrl: '', shareMsg: '', shared: null,
   // asistente

@@ -5,6 +5,8 @@ import { api } from './api.js';
 import { findModel } from './engine/plan.js';
 import { MODELS } from './data/models.js';
 import { addDays, isoDate, parseDate, diffDays, todayDate, fmtDay } from './engine/dates.js';
+import { parseEsPlate } from './engine/esplate.js';
+import { renderHero } from './views/hero.js';
 import { refHint, renderViaje, compute, currentPlan, summaryText } from './views/viaje.js';
 import { renderCoches } from './views/coches.js';
 import { renderTramites, refreshProgress } from './views/tramites.js';
@@ -20,6 +22,8 @@ function render() { RENDER[state.tab](); if (state.tab === 'viaje') saveInputsLo
 function setTab(t, noHash) {
   if (!TABS.includes(t)) t = 'viaje';
   if (t !== state.tab) { state.authMsg = ''; state.authErr = ''; }
+  // Portada grande solo al empezar; si ya hay un viaje en marcha, franja pequeña para ir al grano.
+  if (t !== state.tab || !$('hero').innerHTML) renderHero(t, t === 'viaje' && (state.done || state.editing || state.step > 0));
   state.tab = t;
   TABS.forEach((x) => {
     $('v-' + x).hidden = x !== t;
@@ -274,6 +278,7 @@ async function onSubmit(e) {
   });
   else if (kind === 'profile') await run(async () => { const r = await api.patch('/auth/profile', { name: d.name }); state.user = r.user; renderHeader(); state.authMsg = 'Nombre guardado.'; });
   else if (kind === 'password') await run(async () => { await api.post('/auth/password', { current: d.current, next: d.next }); state.sessions = null; state.authMsg = 'Contraseña cambiada. Hemos cerrado tus otras sesiones.'; });
+  else if (kind === 'esplate') { state.esReg = String(d.reg || ''); state.esPlate = parseEsPlate(state.esReg); state.esCopied = false; if (state.esPlate.ok && !state.esKm.length) state.esKm = [{ date: '', km: NaN }, { date: '', km: NaN }]; renderCoches(); }
   else if (kind === 'vehicle') { const reg = String(d.reg || '').trim(); if (reg) await lookupPlate(reg); else { state.vErr = 'Escribe la matrícula.'; renderCoches(); } }
   else if (kind === 'ask') await ask(d.q);
   else if (kind === 'alert-fx' || kind === 'alert-rem') await run(async () => {
@@ -290,7 +295,7 @@ async function onSubmit(e) {
 }
 
 function onClick(e) {
-  const t = e.target.closest('[data-set],[data-go],[data-edit],[data-sel],[data-chan],[data-tab],[data-model],[data-variant],[data-phase],[data-faqcat],[data-auth],[data-calc-open],[data-calc-del],[data-brand],[data-wbrand],[data-cmp-use],[data-cmp-del],[data-ask],[data-alert-del],[data-share-del],[data-price-reset]');
+  const t = e.target.closest('[data-set],[data-go],[data-edit],[data-sel],[data-chan],[data-tab],[data-model],[data-variant],[data-phase],[data-faqcat],[data-auth],[data-calc-open],[data-calc-del],[data-brand],[data-wbrand],[data-cmp-use],[data-cmp-del],[data-ask],[data-alert-del],[data-share-del],[data-price-reset],[data-eskm-del]');
   if (!t) return;
   const a = activeSteps();
   if (t.hasAttribute('data-set')) {
@@ -322,6 +327,10 @@ function onClick(e) {
     else if (g === 'closeothers') run(async () => { await api.post('/auth/sessions/close-others'); state.sessions = (await api.get('/auth/sessions')).sessions; state.authMsg = 'Has cerrado las demás sesiones.'; });
     else if (g === 'refreshprices') run(async () => { const r = await api.post('/prices/refresh'); applyPrices(r); state.authMsg = r.results.filter((x) => x.ok).length + ' de ' + r.results.length + ' fuentes actualizadas.'; });
     else if (g === 'cmpadd') cmpAdd();
+    else if (g === 'toplan') $('v-viaje').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else if (g === 'plate-uk' || g === 'plate-es') { state.plateCo = g.slice(6); renderCoches(); }
+    else if (g === 'eskmadd') { state.esKm.push({ date: '', km: NaN }); renderCoches(); }
+    else if (g === 'escopy') { navigator.clipboard?.writeText(state.esPlate?.reg || '').then(() => { state.esCopied = true; renderCoches(); }).catch(() => {}); }
     else if (g === 'useref') { applyRefPrice(true); if (state.tab === 'coches') renderCoches(); else renderViaje(); }
     else if (g === 'vdemo') { const inp = $('vreg'); if (inp) inp.value = 'MD15 DEM'; lookupPlate('MD15 DEM'); }
     else if (g === 'vuse') usePlate();
@@ -342,6 +351,7 @@ function onClick(e) {
     if (mk && findModel(state.modelId).make !== mk) { const first = MODELS.find((x) => x.make === mk); state.modelId = first.id; state.variantId = first.variants[0].id; syncYear(); }
     renderViaje(); return;
   }
+  if (t.hasAttribute('data-eskm-del')) { state.esKm.splice(Number(t.getAttribute('data-eskm-del')), 1); renderCoches(); return; }
   if (t.hasAttribute('data-cmp-use')) { cmpUse(Number(t.getAttribute('data-cmp-use'))); return; }
   if (t.hasAttribute('data-cmp-del')) { state.cmp.splice(Number(t.getAttribute('data-cmp-del')), 1); saveCmp(); renderCoches(); return; }
   if (t.hasAttribute('data-ask')) { ask(t.getAttribute('data-ask')); return; }
@@ -406,6 +416,10 @@ function onChange(e) {
   else if (id === 'x-co2') { state.co2 = num(tg); renderViaje(); }
   else if (id === 'x-compare') { state.compareAuto = false; state.compare = num(tg); renderViaje(); $('x-compare')?.focus(); }
   else if (id === 'ask-ctx') state.aUseCalc = tg.checked;
+  else if (tg.getAttribute?.('data-eskm')) {
+    const r = state.esKm[Number(tg.getAttribute('data-eskm'))], k = tg.getAttribute('data-k');
+    if (r) { r[k] = k === 'km' ? num(tg) : tg.value; renderCoches(); }
+  }
   else if (tg.getAttribute?.('data-cmp')) {
     const e2 = state.cmp[Number(tg.getAttribute('data-cmp'))], k = tg.getAttribute('data-k');
     if (e2) { e2[k] = k === 'country' ? tg.value : num(tg); if (Number.isFinite(e2[k]) || k === 'country') { saveCmp(); renderCoches(); } }
@@ -422,6 +436,10 @@ function readHash() {
   if (h.startsWith('ver=')) return 'ver';
   return TABS.includes(h) ? h : null;
 }
+
+// Si una foto de coche no carga (sin conexión o borrada), se queda el panel con el logo.
+document.addEventListener('load', (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.classList.contains('carimg')) t.classList.add('ld'); }, true);
+document.addEventListener('error', (e) => { const t = e.target; if (t instanceof HTMLImageElement && t.classList.contains('carimg')) t.closest('.carphoto')?.classList.add('nophoto'); }, true);
 
 async function init() {
   state.date = isoDate(addDays(todayDate(), 30));
