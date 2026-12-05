@@ -337,3 +337,6 @@ details.fold.faq>summary{text-transform:none;font-style:normal;font-family:var(-
 .ptile .k{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;opacity:.7}
 .ptile .v{font-size:1.6rem;font-weight:700}
 .ptile .s{font-size:.85rem;opacity:.75}
+footer.legal{margin:40px 0 24px;text-align:center}
+footer.legal a{color:inherit}
+@media print{footer.legal{display:none}}

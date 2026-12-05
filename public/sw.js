@@ -6,7 +6,7 @@
  *  - El resto de /api (cuenta, datos guardados) nunca se guarda en caché.
  * Cambia VERSION al publicar cambios grandes para limpiar las cachés viejas.
  */
-const VERSION = 'md-v5';
+const VERSION = 'md-v6';
 const SHELL = ['/', '/css/styles.css', '/js/app.js', '/manifest.webmanifest', '/img/icon-192.png'];
 // En local (desarrollo) siempre se pide primero a la red para ver los cambios al momento.
 const DEV = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
@@ -42,7 +42,8 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (req.mode === 'navigate') { e.respondWith(networkFirst(req, '/')); return; }
+  // La portada se guarda como '/'; otras páginas (legales) con su propia dirección.
+  if (req.mode === 'navigate') { e.respondWith(url.pathname === '/' ? networkFirst(req, '/') : networkFirst(req)); return; }
   if (url.origin === location.origin) {
     if (url.pathname === '/api/prices') { e.respondWith(networkFirst(req)); return; }
     if (url.pathname.startsWith('/api/')) return;

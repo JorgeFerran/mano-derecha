@@ -120,10 +120,11 @@ Todo funciona sin claves; cada una activa algo más (ver `.env.example`):
 | `MAIL_MODE=resend` + `RESEND_API_KEY` | Correos reales (recuperar contraseña y avisos) | resend.com |
 | `TANKERKOENIG_API_KEY` | Gasolina alemana en tiempo real | creativecommons.tankerkoenig.de |
 
-Los logos de marca vienen de [Simple Icons](https://simpleicons.org/) (CC0); las marcas Mercedes-Benz, Jaguar, Land Rover y Lotus no están allí y llevan un monograma. Los logotipos son marcas registradas de sus dueños y se usan solo para identificar la marca del coche.
+Los logos de marca vienen de [Simple Icons](https://simpleicons.org/) (CC0); las marcas que no están allí (Mercedes-Benz, Jaguar, Land Rover, Lotus, Alfa Romeo, Lexus…) llevan un monograma. Los logotipos son marcas registradas de sus dueños y se usan solo para identificar la marca del coche.
 
-## Pendiente para producción
+## Publicar
 
-- Configurar un proveedor de correo real (`MAIL_MODE=resend`); ahora los correos salen en la consola.
-- Servir detrás de HTTPS con `NODE_ENV=production` y `PUBLIC_URL`.
-- Copias de seguridad del archivo SQLite.
+La guía paso a paso está en [DESPLIEGUE.md](DESPLIEGUE.md) (Railway con Docker y disco persistente).
+Incluye HTTPS obligatorio en producción, copias diarias de la base de datos (`server/backup.js`),
+`/robots.txt`, `/sitemap.xml` y las páginas `/legal/aviso-legal`, `/legal/privacidad` y `/legal/cookies`
+(rellena `LEGAL_OWNER`, `LEGAL_NIF`, `LEGAL_EMAIL` y `LEGAL_ADDRESS`).

@@ -31,7 +31,7 @@ function authForms() {
       '<div class="field"><label for="email">Correo</label><input type="email" id="email" name="email" autocomplete="email" required maxlength="254"></div>' +
       pwField('password', 'Contraseña', 'new-password', PW_HINT) +
       '<div class="checkrow"><input type="checkbox" id="remember" name="remember" checked><label for="remember">Mantener la sesión iniciada 30 días en este dispositivo</label></div>' +
-      '<p class="muted small">Guardamos tu nombre, tu correo, una huella segura de tu contraseña (nunca la contraseña) y lo que decidas guardar. Puedes borrar tu cuenta y todos sus datos cuando quieras.</p>' +
+      '<p class="muted small">Guardamos tu nombre, tu correo, una huella segura de tu contraseña (nunca la contraseña) y lo que decidas guardar. Puedes borrar tu cuenta y todos sus datos cuando quieras. Al crearla aceptas la <a href="/legal/privacidad" target="_blank" rel="noopener">política de privacidad</a>.</p>' +
       '<div class="wnav"><span></span><button type="submit" class="btn"' + dis + '><span>' + (state.busy ? 'Creando…' : 'Crear cuenta') + '</span></button></div></form>';
   } else if (mode === 'forgot') {
     f = '<form class="q authf" data-form="forgot" novalidate><h2 class="d">Recupera tu contraseña</h2><p class="muted">Te enviamos un enlace para crear una nueva. Caduca en 1 hora.</p>' + msgs() +

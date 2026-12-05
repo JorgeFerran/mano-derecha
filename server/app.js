@@ -9,12 +9,14 @@ import { sharesRouter } from './shares.js';
 import { assistantRouter } from './assistant.js';
 import { alertsRouter } from './alerts.js';
 import { adminRouter } from './admin.js';
+import { httpsOnly, siteRouter } from './site.js';
 
 /** Construye la app Express. Recibe dependencias para poder probarla sin red ni disco. */
 export function buildApp({ db, config, prices, vehicles = createVehicleService(config), anthropic }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ?? 'loopback');
+  app.use(httpsOnly(config));
 
   app.use((req, res, next) => {
     res.set({
@@ -68,6 +70,7 @@ export function buildApp({ db, config, prices, vehicles = createVehicleService(c
   });
 
   app.use('/api', api);
+  app.use(siteRouter(config));
   // El service worker y el manifiesto no se cachean en el navegador: así las versiones nuevas llegan enseguida.
   app.use(['/sw.js', '/manifest.webmanifest'], (req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });
   app.use(express.static(path.join(ROOT, 'public'), { index: 'index.html', maxAge: config.isProd ? '1h' : 0 }));

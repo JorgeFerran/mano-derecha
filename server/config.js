@@ -20,11 +20,26 @@ loadDotEnv();
 const env = process.env;
 const list = (s) => (s || '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
+const isProd = env.NODE_ENV === 'production';
+// Detrás del proxy del hosting (Railway, Render…) hay que confiar en 1 salto para saber la IP real.
+const trustProxy = env.TRUST_PROXY !== undefined ? (/^\d+$/.test(env.TRUST_PROXY) ? Number(env.TRUST_PROXY) : env.TRUST_PROXY) : (isProd ? 1 : 'loopback');
+
 export const config = {
   port: Number(env.PORT) || 3000,
-  isProd: env.NODE_ENV === 'production',
+  isProd,
+  trustProxy,
   dbFile: env.DB_FILE || path.join(ROOT, 'data', 'mano-derecha.db'),
   publicUrl: (env.PUBLIC_URL || '').replace(/\/$/, ''),
+  // Copias de seguridad diarias de la base de datos (por defecto en backups/, junto a ella). BACKUP_KEEP=0 las desactiva.
+  backupDir: env.BACKUP_DIR || '',
+  backupKeep: env.BACKUP_KEEP !== undefined ? Number(env.BACKUP_KEEP) : 7,
+  // Datos del responsable para el aviso legal y la política de privacidad.
+  legal: {
+    owner: env.LEGAL_OWNER || '',
+    nif: env.LEGAL_NIF || '',
+    email: env.LEGAL_EMAIL || '',
+    address: env.LEGAL_ADDRESS || '',
+  },
   // Correos con rol de administrador (pueden forzar la actualización de precios).
   adminEmails: list(env.ADMIN_EMAILS),
   sessionHours: Number(env.SESSION_HOURS) || 12,
