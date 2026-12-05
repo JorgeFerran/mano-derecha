@@ -73,6 +73,50 @@ const MIGRATIONS = [
      at INTEGER NOT NULL
    );
    CREATE INDEX login_attempts_key ON login_attempts(key, at);`,
+  // 3: enlaces compartidos, avisos, caché de matrículas, uso del asistente y precios de referencia editables.
+  `CREATE TABLE shares (
+     token TEXT PRIMARY KEY,
+     user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+     title TEXT NOT NULL,
+     inputs TEXT NOT NULL,
+     summary TEXT NOT NULL,
+     views INTEGER NOT NULL DEFAULT 0,
+     created_at TEXT NOT NULL DEFAULT (datetime('now')),
+     expires_at TEXT NOT NULL
+   );
+   CREATE INDEX shares_user ON shares(user_id);
+   CREATE TABLE alerts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+     kind TEXT NOT NULL,                -- fx_above | fx_below | reminder
+     value REAL,
+     date TEXT,
+     note TEXT,
+     active INTEGER NOT NULL DEFAULT 1,
+     sent_at TEXT,
+     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX alerts_user ON alerts(user_id);
+   CREATE TABLE vehicle_cache (
+     reg TEXT PRIMARY KEY,
+     data TEXT NOT NULL,
+     fetched_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE TABLE usage_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL,                -- vehicle | assistant | share
+     user_id INTEGER,
+     detail TEXT,
+     at TEXT NOT NULL DEFAULT (datetime('now'))
+   );
+   CREATE INDEX usage_log_kind ON usage_log(kind, at);
+   CREATE TABLE price_refs (
+     key TEXT PRIMARY KEY,
+     value REAL NOT NULL,
+     note TEXT,
+     updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+   );`,
 ];
 
 export function openDb(file) {

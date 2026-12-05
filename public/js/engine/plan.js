@@ -354,3 +354,46 @@ export function buildAll(inp, A, today) {
 }
 
 export { hav, FOLK };
+
+/* ============ ¿COMPENSA? ============ */
+/**
+ * Compara importar con comprar uno igual en España por `spainPrice` (€).
+ * Devuelve el ahorro con el plan elegido, el precio máximo de compra para no perder dinero
+ * y una oferta recomendada que deja un margen (lo mayor entre 1.000 € y el 8 % del precio español)
+ * para imprevistos. Los precios de compra van en la moneda del país (libras o euros).
+ */
+export const SAFETY_MARGIN = (spainPrice) => Math.max(1000, spainPrice * 0.08);
+
+export function worthIt(inp, A, today, planKey, spainPrice) {
+  const totalAt = (price) => {
+    const R = buildAll({ ...inp, price }, A, today);
+    return R.plans[planKey && R.plans[planKey] ? planKey : R.selKey].total;
+  };
+  // El total crece con el precio: búsqueda binaria del precio que iguala un objetivo.
+  const priceFor = (target) => {
+    let lo = 0, hi = Math.max(inp.price, 1000);
+    while (totalAt(hi) < target && hi < 1e7) hi *= 2;
+    if (totalAt(lo) > target) return 0;
+    for (let i = 0; i < 40 && hi - lo > 1; i++) { const mid = (lo + hi) / 2; if (totalAt(mid) < target) lo = mid; else hi = mid; }
+    return Math.floor(lo);
+  };
+  const total = totalAt(inp.price), saving = spainPrice - total, margin = SAFETY_MARGIN(spainPrice);
+  const maxPrice = priceFor(spainPrice), offer = priceFor(spainPrice - margin);
+  const level = saving >= margin ? 'good' : saving > 0 ? 'mid' : 'bad';
+  return { total, saving, pct: spainPrice > 0 ? saving / spainPrice : 0, maxPrice, offer, margin, level, currency: inp.country === 'uk' ? 'GBP' : 'EUR' };
+}
+
+/** Compara varios coches con el mismo viaje. Cada entrada: { modelId, variantId, country, price, year, co2? }. */
+export function compareCars(base, entries, A, today) {
+  return entries.map((e) => {
+    const m = findModel(e.modelId), v = findVariant(m, e.variantId);
+    const pick = e.country === base.country ? base.pick : (e.country === 'uk' ? 'london' : 'munich');
+    const inp = { ...base, country: e.country, modelId: m.id, variantId: v.id, price: e.price, year: e.year, co2: Number.isFinite(e.co2) ? e.co2 : v.co2, pick,
+      originProof: e.country === 'uk' ? base.originProof : false, privateSeller: e.country === 'de' ? base.privateSeller : false, noCoc: false };
+    const R = buildAll(inp, A, today);
+    const cheapest = R.order.map((k) => R.plans[k]).sort((a, b) => a.total - b.total)[0];
+    const sel = R.plans[R.selKey], t = sel.tax;
+    return { entry: e, m, v, R, plan: sel, cheapest, total: sel.total, taxes: t.duty + t.iva + t.iedmt + t.itp, fees: t.feesTotal, travel: sel.travel, priceEUR: t.priceEUR, rate: t.rate,
+      warns: R.warns.filter((w) => w[0] === 'bad').map((w) => w[1]) };
+  });
+}

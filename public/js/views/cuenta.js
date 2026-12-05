@@ -1,6 +1,6 @@
 /** Pestaña Cuenta: inicio de sesión, registro, recuperación y panel del usuario. */
 import { state } from '../state.js';
-import { esc, $, eur, ic, fmtDateTime, fmtDate } from '../util.js';
+import { esc, $, eur, ic, fmtDateTime, fmtDate, brandLogo } from '../util.js';
 import { findModel } from '../engine/plan.js';
 
 const msgs = () =>
@@ -59,8 +59,10 @@ function dashboard() {
     '<button type="button" class="btn ghost" data-go="logout"><span>Cerrar sesión</span></button></div>' + msgs();
   h += '<div class="sec"><h3 class="d">Mis cálculos (' + state.calcs.length + ')</h3>' + calcList() + '</div>';
   h += '<div class="sec"><h3 class="d">Mis coches favoritos (' + state.favorites.length + ')</h3>' + (state.favorites.length ?
-    '<div class="models">' + state.favorites.map((id) => { const m = findModel(id); return '<button type="button" class="mcard" data-model="' + m.id + '" data-tab-after="coches"><span class="make">' + esc(m.make) + '</span><span class="name">' + esc(m.name) + '</span><span class="small muted num">' + esc(m.span) + '</span></button>'; }).join('') + '</div>' :
+    '<div class="models">' + state.favorites.map((id) => { const m = findModel(id); return '<button type="button" class="mcard" data-model="' + m.id + '" data-tab-after="coches">' + brandLogo(m.make, 40) + '<span class="make">' + esc(m.make) + '</span><span class="name">' + esc(m.name) + '</span><span class="small muted num">' + esc(m.span) + '</span></button>'; }).join('') + '</div>' :
     '<div class="empty">Marca la estrella en la ficha de un coche para tenerlo aquí.</div>') + '</div>';
+  h += alertsBox();
+  h += sharesBox();
   h += '<div class="sec"><h3 class="d">Perfil y seguridad</h3><div class="twocol">' +
     '<form class="card" data-form="profile" novalidate><b>Nombre</b><div class="field"><label for="pname">Cómo te llamamos</label><input type="text" id="pname" name="name" value="' + esc(u.name) + '" required minlength="2" maxlength="60" autocomplete="given-name"></div><div><button type="submit" class="btn ghost"' + dis + '><span>Guardar nombre</span></button></div></form>' +
     '<form class="card" data-form="password" novalidate><b>Cambiar contraseña</b>' + pwField('current', 'Contraseña actual', 'current-password') + pwField('next', 'Contraseña nueva', 'new-password', PW_HINT) +
@@ -69,15 +71,63 @@ function dashboard() {
     '<li><span class="cat' + (s.current ? ' ele' : '') + '">' + (s.current ? 'Esta' : 'Otra') + '</span><span>' + esc(shortUA(s.device)) + ' · desde ' + esc(fmtDateTime(s.createdAt)) + ' · caduca ' + esc(fmtDateTime(s.expiresAt)) + '</span></li>').join('') + '</ul>' +
     (state.sessions.length > 1 ? '<div><button type="button" class="btn ghost" data-go="closeothers"><span>Cerrar las demás sesiones</span></button></div>' : '') :
     '<button type="button" class="lnkbtn" data-go="loadsessions">Ver dónde has iniciado sesión</button>') + '</div></div>';
-  if (u.role === 'admin') {
-    const p = state.prices;
-    h += '<div class="sec"><h3 class="d">Precios (administración)</h3><div class="card"><p class="muted small">Última actualización automática: ' + esc(fmtDateTime(p?.lastRefresh) || 'nunca') + '.</p>' +
-      '<ul class="issues">' + (p?.providers || []).map((x) => '<li><span class="cat ' + (x.ok ? 'ele' : 'ox') + '">' + (x.ok ? 'OK' : 'Fallo') + '</span><span>' + esc(x.provider) + ': ' + esc(x.message || '') + ' · ' + esc(fmtDateTime(x.at)) + '</span></li>').join('') + '</ul>' +
-      '<div><button type="button" class="btn ghost" data-go="refreshprices"' + dis + '><span>' + ic('refresh', 18) + ' Actualizar precios ahora</span></button></div></div></div>';
-  }
+  if (u.role === 'admin') h += adminBox();
   h += '<details class="fold"><summary>Borrar mi cuenta</summary><div class="in"><form data-form="delete" novalidate style="display:grid;gap:12px"><p>Se borran tu cuenta, tus cálculos, tus favoritos y tu progreso. No se puede deshacer.</p>' +
     pwField('delpw', 'Confirma con tu contraseña', 'current-password') + '<div><button type="submit" class="btn"' + dis + '><span>Borrar mi cuenta para siempre</span></button></div></form></div></details>';
   return h;
+}
+
+/* ---------- avisos por correo ---------- */
+function alertsBox() {
+  const fx = state.prices?.items?.find((i) => i.key === 'fx')?.value;
+  const kindTxt = (a) => a.kind === 'fx_above' ? 'Libra por encima de ' + String(a.value).replace('.', ',') + ' €' : a.kind === 'fx_below' ? 'Libra por debajo de ' + String(a.value).replace('.', ',') + ' €' : 'Recordatorio el ' + fmtDate(a.date) + (a.note ? ': ' + a.note : '');
+  const dis = state.busy ? ' disabled' : '';
+  const tomorrow = new Date(Date.now() + 86400e3).toISOString().slice(0, 10);
+  let h = '<div class="sec"><h3 class="d">' + ic('bell', 22) + ' Avisos por correo</h3><div class="twocol">' +
+    '<form class="card" data-form="alert-fx" novalidate><b>Cambio de la libra</b><p class="muted small">Ahora: 1 £ = ' + (fx ? fx.toFixed(4).replace('.', ',') : '—') + ' €. Te escribimos a ' + esc(state.user.email) + ' cuando cruce tu valor.</p>' +
+    '<div class="row"><div class="field"><label for="al-dir">Avísame si</label><select id="al-dir" name="kind"><option value="fx_below">baja de</option><option value="fx_above">sube de</option></select></div>' +
+    '<div class="field"><label for="al-val">€ por libra</label><input type="number" id="al-val" name="value" step="0.001" min="0.9" max="1.6" value="' + (fx ? (Math.round((fx - 0.02) * 1000) / 1000) : 1.18) + '" required></div></div>' +
+    '<div><button type="submit" class="btn ghost"' + dis + '><span>Crear aviso</span></button></div></form>' +
+    '<form class="card" data-form="alert-rem" novalidate><b>Recordatorio de trámites</b><p class="muted small">Ese día te mandamos lo que te falta por marcar en la guía de trámites.</p>' +
+    '<div class="row"><div class="field"><label for="al-date">Día</label><input type="date" id="al-date" name="date" min="' + tomorrow + '" value="' + tomorrow + '" required></div>' +
+    '<div class="field" style="flex:1"><label for="al-note">Nota (opcional)</label><input type="text" id="al-note" name="note" maxlength="200" placeholder="Ej.: llamar al gestor"></div></div>' +
+    '<div><button type="submit" class="btn ghost"' + dis + '><span>Crear recordatorio</span></button></div></form></div>';
+  h += state.alerts.length ? '<ul class="issues">' + state.alerts.map((a) => '<li><span class="cat ' + (a.active ? 'ele' : 'doc') + '">' + (a.active ? 'Activo' : 'Enviado') + '</span><span>' + esc(kindTxt(a)) + (a.sentAt ? ' · enviado ' + esc(fmtDateTime(a.sentAt)) : '') +
+    ' · <button type="button" class="lnkbtn" data-alert-del="' + a.id + '">Borrar</button></span></li>').join('') + '</ul>' : '<p class="muted small">No tienes avisos.</p>';
+  return h + '</div>';
+}
+
+function sharesBox() {
+  if (!state.myShares.length) return '';
+  return '<div class="sec"><h3 class="d">' + ic('share', 22) + ' Enlaces compartidos</h3><div class="tw"><table class="dat"><thead><tr><th>Cálculo</th><th class="r">Visitas</th><th>Caduca</th><th></th></tr></thead><tbody>' +
+    state.myShares.map((s) => '<tr><td><b>' + esc(s.title) + '</b>' + (s.summary?.total ? '<br><span class="muted small">' + eur(s.summary.total) + '</span>' : '') + '</td><td class="r">' + s.views + '</td><td class="small">' + esc(fmtDate(s.expiresAt)) + '</td>' +
+      '<td class="r"><a href="/#ver=' + esc(s.token) + '" target="_blank" rel="noopener">Abrir</a> · <button type="button" class="lnkbtn" data-share-del="' + esc(s.token) + '">Desactivar</button></td></tr>').join('') + '</tbody></table></div></div>';
+}
+
+/* ---------- administración ---------- */
+function adminBox() {
+  const p = state.prices, a = state.admin, dis = state.busy ? ' disabled' : '';
+  let h = '<div class="sec"><h3 class="d">Panel de administración</h3>';
+  if (!a) return h + '<div class="card"><button type="button" class="btn ghost" data-go="adminload"' + dis + '><span>' + ic('refresh', 18) + ' Cargar métricas y precios</span></button></div></div>';
+  const tile = (k, v, s) => '<div><div class="k">' + k + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>';
+  h += '<div class="tele">' + tile('Usuarios', a.users.total, '+' + a.users.last7 + ' esta semana · ' + a.users.active7 + ' activos') + tile('Cálculos', a.calculations, a.favorites + ' favoritos') +
+    tile('Matrículas (30 d)', a.lookups30, '') + tile('Asistente (30 d)', a.assistant30, '') + tile('Enlaces', a.shares.n, a.shares.views + ' visitas') + tile('Avisos activos', a.alerts, a.sessions + ' sesiones abiertas') + '</div>';
+  h += '<div class="twocol"><div class="card"><b>Modelos más populares</b>' + (a.topModels.length ? '<table class="dat small"><thead><tr><th>Modelo</th><th class="r">Fav.</th><th class="r">Cálc.</th><th class="r">Matr.</th></tr></thead><tbody>' +
+    a.topModels.map((t) => '<tr><td><span class="row" style="gap:6px;flex-wrap:nowrap">' + brandLogo(findModel(t.modelId).make, 22) + esc(t.name) + '</span></td><td class="r">' + t.favorites + '</td><td class="r">' + t.calculations + '</td><td class="r">' + t.lookups + '</td></tr>').join('') + '</tbody></table>' : '<p class="muted small">Aún no hay datos.</p>') + '</div>' +
+    '<div class="card"><b>Últimos usuarios</b><table class="dat small"><tbody>' + a.recentUsers.map((u) => '<tr><td>' + esc(u.name) + (u.role === 'admin' ? ' <span class="badge mine">admin</span>' : '') + '<br><span class="muted">' + esc(u.email) + '</span></td><td class="r">' + esc(fmtDate(u.createdAt)) + '</td></tr>').join('') + '</tbody></table></div></div>';
+  h += '<div class="card"><div class="row" style="justify-content:space-between"><b>Fuentes de precios en vivo</b><span class="muted small">Última actualización: ' + esc(fmtDateTime(p?.lastRefresh) || 'nunca') + '</span></div>' +
+    '<ul class="issues">' + (p?.providers || []).map((x) => '<li><span class="cat ' + (x.ok ? 'ele' : 'ox') + '">' + (x.ok ? 'OK' : 'Fallo') + '</span><span>' + esc(x.provider) + ': ' + esc(x.message || '') + ' · ' + esc(fmtDateTime(x.at)) + '</span></li>').join('') + '</ul>' +
+    '<div class="row"><button type="button" class="btn ghost" data-go="refreshprices"' + dis + '><span>' + ic('refresh', 18) + ' Actualizar precios ahora</span></button><button type="button" class="btn ghost" data-go="runalerts"' + dis + '><span>' + ic('bell', 18) + ' Revisar avisos ahora</span></button></div></div>';
+  if (state.adminPrices) {
+    const groups = [...new Set(state.adminPrices.map((i) => i.group))];
+    h += '<details class="fold"><summary>Editar precios de referencia<span class="sm">' + state.adminPrices.filter((i) => i.override).length + ' corregidos</span></summary><div class="in"><p class="muted small">Sustituyen al valor del código para todos los usuarios. Los precios en vivo (cambio y carburantes) siguen mandando mientras la fuente responda.</p>' +
+      groups.map((g) => '<b>' + esc(g) + '</b><div class="tw"><table class="dat small"><tbody>' + state.adminPrices.filter((i) => i.group === g).map((i) =>
+        '<tr><td>' + esc(i.label) + '<br><span class="muted">Código: ' + i.code + (i.override ? ' · corregido ' + esc(fmtDate(i.override.updatedAt)) : '') + '</span></td>' +
+        '<td><form class="row" data-form="adminprice" data-key="' + esc(i.key) + '" novalidate style="flex-wrap:nowrap;gap:6px"><input type="number" name="value" step="any" value="' + (i.override ? i.override.value : i.code) + '" aria-label="Nuevo valor de ' + esc(i.label) + '" style="width:110px">' +
+        '<input type="text" name="note" maxlength="200" placeholder="Fuente o nota" value="' + esc(i.override?.note || '') + '" style="width:160px"><button type="submit" class="lnkbtn">Guardar</button>' +
+        (i.override ? '<button type="button" class="lnkbtn" data-price-reset="' + esc(i.key) + '">Quitar</button>' : '') + '</form></td></tr>').join('') + '</tbody></table></div>').join('') + '</div></details>';
+  }
+  return h + '</div>';
 }
 
 function shortUA(ua = '') {

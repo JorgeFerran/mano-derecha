@@ -1,10 +1,10 @@
 /** Pestaña Viaje: asistente de preguntas y resultado. */
 import { state, activeSteps, pickList, curPrice, readInp } from '../state.js';
-import { esc, $, eur, eur2, n1, ic, EVICON, fmtDate } from '../util.js';
+import { esc, $, eur, eur2, n1, ic, EVICON, fmtDate, fmtDateTime, brandLogo } from '../util.js';
 import { MODELS } from '../data/models.js';
 import { SPAIN, CNAME, FUEL_LINK } from '../data/places.js';
 import { ASSUMPTIONS } from '../data/assumptions.js';
-import { buildAll, getAssumptions, findModel, findVariant, UNIT } from '../engine/plan.js';
+import { buildAll, getAssumptions, findModel, findVariant, UNIT, worthIt } from '../engine/plan.js';
 import { addDays, parseDate, isoDate, diffDays, fmtDay, fmtClock, fmtDur, todayDate } from '../engine/dates.js';
 import { r10 } from '../engine/geo.js';
 import { mapSVG } from './map.js';
@@ -86,13 +86,45 @@ function renderChips() {
     ['Recoges', fmtDay(parseDate(state.date)), 'date'], ['Viajan', crew, 'crew'], ['Prioridad', prio, 'prio'], ['Cómo', how, 'how']];
   if (activeSteps().some((s) => s.id === 'pace')) list.push(['Ritmo', { auto: 'La app decide', oneday: 'De un tirón', onenight: 'Una noche', relaxed: 'Tranquilo' }[state.pace], 'pace']);
   if (activeSteps().some((s) => s.id === 'chan')) list.push(['Canal', { auto: 'La app decide', tunnel: 'Túnel', ferry: 'Ferry' }[state.channel], 'chan']);
-  return '<div class="chips">' + list.map((x) => '<button type="button" class="chip" data-edit="' + x[2] + '"><small>' + x[0] + '</small>' + esc(x[1]) + '</button>').join('') + '</div>';
+  return '<div class="chips">' + list.map((x) => '<button type="button" class="chip" data-edit="' + x[2] + '"><small>' + x[0] + '</small>' + (x[2] === 'car' ? brandLogo(m.make, 22) : '') + esc(x[1]) + '</button>').join('') + '</div>';
 }
 
 function saveBox() {
   if (!state.user) return '<p class="muted small"><button type="button" class="lnkbtn" data-tab="cuenta">Inicia sesión o crea una cuenta</button> para guardar este cálculo y tus coches favoritos.</p>';
   return '<div class="row"><button type="button" class="btn ghost" data-go="save"' + (state.busy ? ' disabled' : '') + '><span>' + ic('save', 18) + ' Guardar en mi cuenta</span></button>' +
     (state.saveMsg ? '<span class="small" role="status">' + esc(state.saveMsg) + '</span>' : '') + '</div>';
+}
+
+function exportBox() {
+  const share = state.shareUrl ? '<div class="good row noprint" role="status" style="justify-content:space-between"><span>Enlace de solo lectura (90 días): <a href="' + esc(state.shareUrl) + '" target="_blank" rel="noopener">' + esc(state.shareUrl) + '</a></span><button type="button" class="lnkbtn" data-go="copyshare">Copiar enlace</button></div>' :
+    (state.shareMsg ? '<div class="warn bad noprint"><b>No se pudo</b><span>' + esc(state.shareMsg) + '</span></div>' : '');
+  return '<div class="row noprint exportrow">' +
+    '<button type="button" class="btn ghost" data-go="copy"><span>Copiar resumen para mi gestor</span></button>' +
+    '<button type="button" class="btn ghost" data-go="print"><span>' + ic('print', 18) + ' PDF</span></button>' +
+    '<button type="button" class="btn ghost" data-go="share"' + (state.busy ? ' disabled' : '') + '><span>' + ic('share', 18) + ' Compartir enlace</span></button>' +
+    '<button type="button" class="btn ghost" data-go="ics"><span>' + ic('cal', 18) + ' Al calendario</span></button></div>' + share;
+}
+
+/** ¿Compensa? Compara con el precio de uno igual en España. */
+function worthBox(R, pl, inp, A) {
+  const cmp = Number.isFinite(state.compare) && state.compare > 0 ? state.compare : null;
+  let h = '<div class="sec"><h3 class="d">' + ic('scale', 22) + ' ¿Compensa importarlo?</h3><div class="card worth">' +
+    '<div class="row"><div class="field" style="flex:1;min-width:220px"><label for="x-compare">¿Cuánto cuesta uno igual en España? (€)</label><input type="number" id="x-compare" step="any" inputmode="decimal" placeholder="Ej.: ' + Math.round(pl.total * 1.15 / 100) * 100 + '" value="' + (cmp ?? '') + '"><span class="hint">Busca el mismo modelo, año y kilómetros parecidos en portales españoles y pon un precio típico.</span></div></div>';
+  if (!cmp) return h + '<p class="muted small">Pon el precio y te digo cuánto ahorras, hasta qué precio compensa y cuánto ofrecer al vendedor.</p></div></div>';
+  const w = worthIt(inp, A, todayDate(), pl.key, cmp), cur = (n) => (w.currency === 'GBP' ? Math.round(n).toLocaleString('es-ES') + ' £' : eur(n));
+  const verdict = { good: ['warn ok', 'Sí compensa'], mid: ['warn mid', 'Compensa por poco'], bad: ['warn bad', 'No compensa'] }[w.level];
+  const pctTxt = Math.abs(Math.round(w.pct * 100)) + ' %';
+  const msg = w.saving >= 0 ? 'Te ahorras unos ' + eur(w.saving) + ' (' + pctTxt + ') frente a comprarlo en España.' : 'Te sale unos ' + eur(-w.saving) + ' más caro que comprarlo en España.';
+  const extra = w.level === 'mid' ? ' Con menos de ' + eur(w.margin) + ' de margen, cualquier imprevisto (reparación, homologación) se come el ahorro.' : '';
+  // barra: tu coste frente al precio español
+  const max = Math.max(cmp, w.total) * 1.05, pctA = w.total / max * 100, pctB = cmp / max * 100;
+  h += '<div class="' + verdict[0] + '"><b>' + verdict[1] + '</b><span>' + esc(msg + extra) + '</span></div>' +
+    '<div class="wbar" role="img" aria-label="Importarlo frente a comprarlo en España"><div><span>Importarlo</span><i class="' + (w.saving >= 0 ? 'a' : 'b') + '" style="width:' + pctA.toFixed(1) + '%"></i><b class="num">' + eur(w.total) + '</b></div><div><span>En España</span><i class="c" style="width:' + pctB.toFixed(1) + '%"></i><b class="num">' + eur(cmp) + '</b></div></div>' +
+    '<div class="tele"><div><div class="k">Precio pedido</div><div class="v">' + cur(inp.price) + '</div></div><div><div class="k">Compensa hasta</div><div class="v">' + cur(w.maxPrice) + '</div><div class="s">A partir de ahí, mejor comprar en España</div></div>' +
+    '<div><div class="k">Ofrece como mucho</div><div class="v">' + cur(w.offer) + '</div><div class="s">Deja ' + eur(w.margin) + ' de margen para imprevistos</div></div></div>' +
+    (inp.price > w.offer && w.offer > 0 ? '<p class="small">Para negociar: pedir una rebaja de ' + cur(inp.price - w.offer) + ' te deja con el margen recomendado.</p>' : '') +
+    '<p class="hint">Calculado con el plan “' + esc(pl.name) + '”. El precio español es el que pones tú: compáralo con anuncios reales.</p>';
+  return h + '</div></div>';
 }
 
 function sourcesTable() {
@@ -115,18 +147,20 @@ function renderResult() {
   const { R, inp } = c, co = R.co, es = R.es, orig = R.orig;
   const pl = currentPlan(R);
   const cheapest = R.order.slice().sort((a, b) => R.plans[a].total - R.plans[b].total)[0];
-  let h = renderChips();
-  h += '<div class="row"><button type="button" class="btn ghost" data-go="copy"><span>Copiar resumen para mi gestor</span></button></div>';
+  let h = state.shared ? '<div class="warn mid noprint"><b>Cálculo compartido</b><span>Estás viendo “' + esc(state.shared.title) + '”, creado el ' + esc(fmtDateTime(state.shared.createdAt)) + '. Si cambias algo, pasa a ser tu propio cálculo. <button type="button" class="lnkbtn" data-go="unshare">Empezar uno nuevo</button></span></div>' : '';
+  h += renderChips();
+  h += exportBox();
   h += saveBox();
   const routeLine = orig.name + ' → ' + es.name + (pl.km ? ' · ' + Math.round(pl.km / 10) * 10 + ' km' : '');
   const chanTxt = pl.channel ? (pl.channel.kind === 'tunnel' ? ' · túnel del Canal' : ' · ferry del Canal') : '';
-  h += '<div class="board"><div class="l"><span class="tagb">' + (pl.key === R.selKey ? 'Tu plan' : 'Plan elegido') + '</span><h2 class="pname d">' + esc(pl.name) + '</h2><p class="muted">' + esc(routeLine + chanTxt) + '</p><p>' + esc(pl.tagline) + '.</p></div>' +
+  h += '<div class="board"><div class="l"><div class="boardcar">' + brandLogo(R.m.make, 36) + '<b>' + esc(R.m.make + ' ' + R.m.name + ' · ' + R.v.label.split(' (')[0]) + '</b></div><span class="tagb">' + (pl.key === R.selKey ? 'Tu plan' : 'Plan elegido') + '</span><h2 class="pname d">' + esc(pl.name) + '</h2><p class="muted">' + esc(routeLine + chanTxt) + '</p><p>' + esc(pl.tagline) + '.</p></div>' +
     '<div class="r"><span class="muted small">Coste final estimado</span><div class="big">' + eur(pl.total) + '</div><span class="muted small">Coche incluido · viaje ' + eur(pl.travel) + '</span></div></div>';
   const door = pl.doorH != null ? '<div class="s">' + fmtDur(pl.doorH) + ' en total con paradas</div>' : '';
   h += '<div class="tele"><div><div class="k">Distancia</div><div class="v">' + (pl.km ? Math.round(pl.km / 10) * 10 + ' km' : '—') + '</div></div>' +
     '<div><div class="k">Al volante</div><div class="v">' + (pl.driveH ? fmtDur(pl.driveH) : '0 h') + '</div>' + door + '</div>' +
     '<div><div class="k">Noches</div><div class="v">' + (pl.kind === 'carrier' ? '0' : (pl.kind === 'ferry' ? pl.nights + ' + 2 a bordo' : pl.nights + 1)) + '</div><div class="s">' + (pl.kind === 'road' ? (pl.nights === 0 ? 'solo la previa a recoger' : 'incluye la previa') : '') + '</div></div>' +
     '<div><div class="k">Llegas</div><div class="v">' + esc(arrLabel(pl)) + '</div></div></div>';
+  h += worthBox(R, pl, inp, c.A);
   h += '<div class="sec"><h3 class="d">Otras formas de hacerlo</h3><div class="plans">' + R.order.map((k) => {
     const p = R.plans[k], sub = p.arrive ? 'Llegas ' + fmtDay(p.arrive.date) + ' ' + fmtClock(p.arrive.clock).t : 'Sin viajar';
     return '<button type="button" class="plan' + (k === cheapest ? ' cheapest' : '') + '" aria-pressed="' + (p === pl) + '" data-sel="' + k + '"><b>' + esc(p.name) + '</b><span class="tt num">' + eur(p.total) + '</span><span class="sm">' + esc(p.tagline) + '</span><span class="sm">' + esc(sub) + '</span></button>';
@@ -183,8 +217,7 @@ function renderResult() {
   if (t.itp > 0) rows.push(['Posible ITP (6 %)', t.itp]);
   rows.push(['Tasas y trámites', t.feesTotal]);
   const tb = (a) => '<table class="dat"><tbody>' + a.map((x) => '<tr><td>' + esc(x[0]) + '</td><td class="r">' + eur(x[1]) + '</td></tr>').join('') + '</tbody></table>';
-  h += '<details class="fold"><summary>Desglose completo<span class="sm">' + eur(pl.total) + '</span></summary><div class="in">' + tb(rows.concat([['Total', pl.total]])) + '<b>Viaje</b>' + tb(pl.lines) + '<b>Tasas y trámites</b>' + tb(t.fees) +
-    (Number.isFinite(inp.compare) && inp.compare > 0 ? '<div class="good">Frente a comprarlo en España por ' + eur(inp.compare) + ': ' + (inp.compare - pl.total >= 0 ? 'ahorras ' : 'pagas ') + eur(Math.abs(inp.compare - pl.total)) + (inp.compare - pl.total >= 0 ? ' menos.' : ' más.') + '</div>' : '') + '</div></details>';
+  h += '<details class="fold"><summary>Desglose completo<span class="sm">' + eur(pl.total) + '</span></summary><div class="in">' + tb(rows.concat([['Total', pl.total]])) + '<b>Viaje</b>' + tb(pl.lines) + '<b>Tasas y trámites</b>' + tb(t.fees) + '</div></details>';
   const pct = Math.round(R.ukExtra * 1000) / 10;
   h += '<details class="fold"><summary>¿Reino Unido o Alemania?</summary><div class="in"><p>Un coche de Reino Unido paga arancel e IVA de importación: sobre el mismo precio, <b>' + String(pct).replace('.', ',') + ' % más</b>' + (inp.originProof ? ' (con prueba de origen)' : '') + '. Alemania, al estar en la UE, no los paga.</p>' +
     '<p>Con tu coche en ' + eur(R.priceEUR) + ', el equivalente alemán tendría que costar más de ' + eur(R.priceEUR * (1 + R.ukExtra)) + ' para que mereciera la pena el británico, sin contar el viaje.</p></div></details>';
@@ -193,8 +226,7 @@ function renderResult() {
     '<div class="agrid">' +
     '<div class="field"><label for="x-pick">Dónde está el coche</label><select id="x-pick">' + Object.keys(pickList()).map((k) => '<option value="' + k + '"' + (k === inp.pick ? ' selected' : '') + '>' + esc(pickList()[k].name) + '</option>').join('') + '</select></div>' +
     '<div class="field"><label for="x-year">Año de matriculación</label><input type="number" id="x-year" step="any" value="' + state.year + '"></div>' +
-    '<div class="field"><label for="x-co2">CO₂ (g/km)</label><input type="number" id="x-co2" step="any" value="' + inp.co2 + '"><span class="hint">Mira el V5C o el COC. Decide el impuesto de matriculación.</span></div>' +
-    '<div class="field"><label for="x-compare">Precio de uno igual en España (€, opcional)</label><input type="number" id="x-compare" step="any" value="' + (Number.isFinite(state.compare) ? state.compare : '') + '"></div></div>' +
+    '<div class="field"><label for="x-co2">CO₂ (g/km)</label><input type="number" id="x-co2" step="any" value="' + inp.co2 + '"><span class="hint">Mira el V5C o el COC. Decide el impuesto de matriculación.</span></div>' + '</div>' +
     (co === 'uk' ? '<div class="checkrow"><input type="checkbox" id="x-origin"' + (state.originProof ? ' checked' : '') + '><label for="x-origin">Tengo prueba de origen UK/UE (arancel 0 %).</label></div>' :
       '<div class="checkrow"><input type="checkbox" id="x-private"' + (state.privateSeller ? ' checked' : '') + '><label for="x-private">Lo compro a un particular (posible ITP, estimado 6 %).</label></div><div class="checkrow"><input type="checkbox" id="x-nococ"' + (state.noCoc ? ' checked' : '') + '><label for="x-nococ">El coche no tiene COC (homologación individual).</label></div>') +
     '<div class="row" style="justify-content:space-between"><b>Supuestos de cálculo</b>' + (Object.keys(state.ov).length ? '<button type="button" class="lnkbtn" data-go="resetov">Volver a los precios actuales</button>' : '') + '</div>' +
@@ -215,12 +247,14 @@ function stepBody(id) {
   if (id === 'country') return ['¿Dónde vas a comprar el coche?', '', tiles('country', [{ v: 'uk', t: 'Reino Unido', d: 'Volante a la derecha. Más barato, pero con arancel del 10 % e IVA.' }, { v: 'de', t: 'Alemania', d: 'Dentro de la UE: sin aduana ni IVA. Solo impuesto de matriculación.' }], state.country, true)];
   if (id === 'car') {
     const makes = [...new Set(MODELS.map((x) => x.make))].sort((a, b) => a.localeCompare(b, 'es'));
-    return ['¿Qué coche?', '<div class="fgrid"><div class="field"><label for="w-model">Modelo</label><select id="w-model">' +
-      makes.map((mk) => '<optgroup label="' + esc(mk) + '">' + MODELS.filter((x) => x.make === mk).map((x) => '<option value="' + x.id + '"' + (x.id === m.id ? ' selected' : '') + '>' + esc(x.make + ' ' + x.name) + '</option>').join('') + '</optgroup>').join('') + '</select></div>' +
+    const shown = state.wBrand ? makes.filter((mk) => mk === state.wBrand) : makes;
+    return ['¿Qué coche?', '<div class="brands" role="group" aria-label="Marca">' + makes.map((mk) => '<button type="button" class="brand" data-wbrand="' + esc(mk) + '" aria-pressed="' + (m.make === mk) + '" title="' + esc(mk) + '">' + brandLogo(mk, 30) + '<span class="bname">' + esc(mk) + '</span></button>').join('') + '</div>' +
+      '<div class="fgrid"><div class="field"><label for="w-model">Modelo</label><select id="w-model">' +
+      shown.map((mk) => '<optgroup label="' + esc(mk) + '">' + MODELS.filter((x) => x.make === mk).map((x) => '<option value="' + x.id + '"' + (x.id === m.id ? ' selected' : '') + '>' + esc(x.make + ' ' + x.name) + '</option>').join('') + '</optgroup>').join('') + '</select></div>' +
       '<div class="field"><label for="w-variant">Versión</label><select id="w-variant">' + m.variants.map((x) => '<option value="' + x.id + '"' + (x.id === v.id ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="w-year">Año</label><input type="number" id="w-year" step="any" inputmode="numeric" value="' + state.year + '"></div>' +
       '<div class="field"><label for="w-price">Precio (' + (uk ? '£' : '€') + ')</label><input type="number" id="w-price" step="any" inputmode="decimal" value="' + curPrice() + '"><span class="hint">Valor de ejemplo: pon el real.</span></div></div>' +
-      '<p class="muted small">¿Dudas con el modelo? <button type="button" class="lnkbtn" data-tab="coches">Mira las fichas de coches</button></p>', ''];
+      '<p class="muted small">¿Dudas con el modelo? <button type="button" class="lnkbtn" data-tab="coches">Mira las fichas de coches</button>' + (uk ? ' · ¿Tienes la matrícula? <button type="button" class="lnkbtn" data-tab="coches">Rellénalo con datos oficiales</button>' : '') + (state.wBrand ? ' · <button type="button" class="lnkbtn" data-wbrand="">Ver todas las marcas</button>' : '') + '</p>', ''];
   }
   if (id === 'city') return ['¿Dónde vives?', '<div class="fgrid"><div class="field"><label for="w-city">Tu ciudad</label><select id="w-city">' + Object.keys(SPAIN).sort((a, b) => SPAIN[a].name.localeCompare(SPAIN[b].name, 'es')).map((k) => '<option value="' + k + '"' + (k === state.city ? ' selected' : '') + '>' + esc(SPAIN[k].name) + '</option>').join('') + '</select></div></div><p class="muted">Con esto calculo la ruta, los kilómetros, los vuelos y las gasolineras.</p>', ''];
   if (id === 'date') { const min = isoDate(addDays(todayDate(), 1)); return ['¿Qué día recoges el coche?', '<div class="fgrid"><div class="field"><label for="w-date">Día de recogida</label><input type="date" id="w-date" min="' + min + '" value="' + state.date + '"></div></div><p class="muted">Vuelas ese día, recoges y revisas el coche, y sales al día siguiente.</p>', '']; }

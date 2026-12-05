@@ -36,4 +36,19 @@ export const config = {
   tankerkoenigKey: env.TANKERKOENIG_API_KEY || '',
   // Envío de correo para recuperar contraseña: si no hay SMTP, el enlace se escribe en la consola del servidor.
   mailMode: env.MAIL_MODE || 'console',
+  // MAIL_MODE=resend: envío real con Resend (https://resend.com).
+  resendKey: env.RESEND_API_KEY || '',
+  mailFrom: env.MAIL_FROM || 'Mano Derecha <avisos@example.com>',
+  // Consulta de matrículas británicas: DVLA (datos del coche) y DVSA (historial de ITV/MOT).
+  dvlaKey: env.DVLA_API_KEY || '',
+  mot: {
+    clientId: env.MOT_CLIENT_ID || '',
+    clientSecret: env.MOT_CLIENT_SECRET || '',
+    apiKey: env.MOT_API_KEY || '',
+    tokenUrl: env.MOT_TOKEN_URL || '',
+    scope: env.MOT_SCOPE || 'https://tapi.dvsa.gov.uk/.default',
+  },
+  // Asistente: usa ANTHROPIC_API_KEY (o el inicio de sesión de `ant auth login`).
+  assistantEnabled: env.ASSISTANT_DISABLED !== '1',
+  assistantPerDay: Number(env.ASSISTANT_PER_DAY) || 20,
 };

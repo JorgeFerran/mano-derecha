@@ -9,6 +9,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:ital,wght@0,700;0,800;1,700;1,800&display=swap">
 <link rel="stylesheet" href="/css/styles.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#e10b2b">
+<link rel="icon" href="/img/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <script type="module" src="/js/app.js"></script>
 </head>
 <body>
@@ -25,6 +29,7 @@
 <button type="button" class="nv acct" id="t-cuenta"><span>Entrar</span></button>
 </nav>
 </header>
+<div class="offline" id="offline" role="status" hidden>Sin conexión: puedes seguir usando tu último viaje, la guía y las fichas. Los precios son los últimos que se descargaron.</div>
 <main>
 <section class="view" id="v-viaje"></section>
 <section class="view" id="v-coches" hidden></section>

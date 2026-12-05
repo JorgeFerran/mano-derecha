@@ -1,4 +1,6 @@
-/** Utilidades de interfaz: escapado, formato e iconos. */
+/** Utilidades de interfaz: escapado, formato, iconos y logos. */
+import { BRANDS } from './data/brands.js';
+
 export function esc(s) { return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 export const $ = (id) => document.getElementById(id);
 
@@ -35,8 +37,29 @@ const ICONS = {
   save: '<path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
   refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>',
+  share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>',
+  print: '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/>',
+  cal: '<path d="M4 6h16v15H4zM4 10h16M8 3v5M16 3v5"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  scale: '<path d="M12 3v18M5 21h14M4 8h16M7 8l-3 7h6zM17 8l-3 7h6z"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 20a2 2 0 004 0"/>',
+  wifi: '<path d="M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0"/><circle cx="12" cy="19.5" r="1"/>',
 };
 export function ic(n, s = 22, fill = false) {
   return `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${fill ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 }
 export const EVICON = { flight: 'plane', start: 'car', fuel: 'fuel', rest: 'cup', hotel: 'bed', cross: 'tunnel', border: 'flag', end: 'flag', ship: 'ship', carrier: 'truck' };
+
+/* ---------- logos de marca ---------- */
+/** Logo de la marca sobre una placa clara (se lee igual en tema claro y oscuro). */
+export function brandLogo(make, size = 32, cls = '') {
+  const b = BRANDS[make];
+  const label = esc(make);
+  if (!b) return '<span class="blogo mono ' + cls + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + label + '">' + esc(make.slice(0, 2).toUpperCase()) + '</span>';
+  if (b.mono) {
+    return '<span class="blogo ' + cls + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="' + b.hex + '"/>' +
+      '<text x="12" y="12" dy=".36em" text-anchor="middle" font-family="Barlow Condensed,Arial Narrow,sans-serif" font-weight="800" font-style="italic" font-size="' + (b.mono.length > 1 ? 10 : 13) + '" fill="#fff">' + esc(b.mono) + '</text></svg></span>';
+  }
+  return '<span class="blogo ' + cls + '" style="width:' + size + 'px;height:' + size + 'px" role="img" aria-label="' + label + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="' + b.hex + '" d="' + b.d + '"/></svg></span>';
+}

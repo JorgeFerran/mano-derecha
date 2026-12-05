@@ -17,6 +17,7 @@ export function createPriceService(db, providers, { log = console } = {}) {
     log: db.prepare('INSERT INTO price_log (provider, ok, message) VALUES (?, ?, ?)'),
     lastLogs: db.prepare(`SELECT provider, ok, message, at FROM price_log WHERE id IN (SELECT MAX(id) FROM price_log GROUP BY provider)`),
     lastRun: db.prepare('SELECT MAX(at) AS at FROM price_log'),
+    refs: db.prepare('SELECT key, value, note, updated_at FROM price_refs'),
   };
   let running = null;
 
@@ -51,13 +52,16 @@ export function createPriceService(db, providers, { log = console } = {}) {
   function current() {
     const best = {};
     for (const row of q.fresh.all(`-${MAX_AGE_DAYS} days`)) if (!best[row.key]) best[row.key] = row;
+    // Referencias corregidas desde el panel de administración (sustituyen a las del código).
+    const refs = Object.fromEntries(q.refs.all().map((r) => [r.key, r]));
     const items = ASSUMPTIONS.map((a) => {
-      const live = best[a.key];
-      return live
-        ? { key: a.key, label: a.label, group: a.group, value: live.value, reference: a.value, live: true,
-            source: live.source, url: live.source_url, asOf: live.as_of, fetchedAt: live.fetched_at, detail: live.detail }
-        : { key: a.key, label: a.label, group: a.group, value: a.value, reference: a.value, live: false,
-            source: a.source, url: a.url, asOf: a.asOf };
+      const live = best[a.key], ref = refs[a.key];
+      const reference = ref ? ref.value : a.value;
+      if (live) return { key: a.key, label: a.label, group: a.group, value: live.value, reference, live: true,
+        source: live.source, url: live.source_url, asOf: live.as_of, fetchedAt: live.fetched_at, detail: live.detail };
+      if (ref) return { key: a.key, label: a.label, group: a.group, value: ref.value, reference, live: false, admin: true,
+        source: 'Revisado por administración' + (ref.note ? ': ' + ref.note : ''), url: a.url, asOf: ref.updated_at.slice(0, 10) };
+      return { key: a.key, label: a.label, group: a.group, value: a.value, reference, live: false, source: a.source, url: a.url, asOf: a.asOf };
     });
     return { reviewed: REVIEWED, lastRefresh: q.lastRun.get().at, fixed: FIXED, items, providers: q.lastLogs.all() };
   }

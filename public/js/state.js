@@ -13,6 +13,14 @@ export const state = {
   user: null, favorites: [], calcs: [], prices: null, base: {},
   // cuenta
   authMode: 'login', resetToken: null, authMsg: '', authErr: '', busy: false, sessions: null, saveMsg: '',
+  // coches: filtro por marca, matrícula y comparador
+  brand: '', wBrand: '', vReg: '', vData: null, vErr: '', vBusy: false, cmp: [],
+  // compartir, exportar y enlaces abiertos
+  shareUrl: '', shareMsg: '', shared: null,
+  // asistente
+  aQ: '', aAnswer: '', aErr: '', aBusy: false, aRemaining: null, aUseCalc: true,
+  // cuenta: avisos, enlaces y administración
+  alerts: [], myShares: [], admin: null, adminPrices: null, online: true,
 };
 
 /** Pasos del asistente; algunos solo aparecen según las respuestas. */
@@ -51,4 +59,19 @@ export function restoreInputs(inputs) {
   for (const k of SAVED_FIELDS) if (inputs[k] !== undefined) state[k] = inputs[k];
   if (state.compare == null) state.compare = NaN;
   state.ov = state.ov || {};
+}
+
+/* ---------- comparador (se guarda en este dispositivo) ---------- */
+export const CMP_MAX = 3;
+export function loadCmp() { try { const s = JSON.parse(localStorage.getItem('md-cmp') || '[]'); if (Array.isArray(s)) state.cmp = s.slice(0, CMP_MAX); } catch { /* nada */ } }
+export function saveCmp() { try { localStorage.setItem('md-cmp', JSON.stringify(state.cmp)); } catch { /* modo privado */ } }
+
+/* ---------- últimas respuestas del asistente de viaje (para usar la app sin conexión) ---------- */
+export function saveInputsLocal() { try { localStorage.setItem('md-inputs', JSON.stringify({ inputs: snapshotInputs(), done: state.done })); } catch { /* nada */ } }
+export function loadInputsLocal() {
+  try {
+    const s = JSON.parse(localStorage.getItem('md-inputs') || 'null');
+    if (s && s.inputs) { restoreInputs(s.inputs); return !!s.done; }
+  } catch { /* nada */ }
+  return false;
 }

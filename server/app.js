@@ -4,9 +4,14 @@ import { ROOT } from './config.js';
 import { createAuth, requireAdmin } from './auth.js';
 import { userDataRouter } from './user-data.js';
 import { sameOriginJson } from './security.js';
+import { vehicleRouter, createVehicleService } from './vehicle.js';
+import { sharesRouter } from './shares.js';
+import { assistantRouter } from './assistant.js';
+import { alertsRouter } from './alerts.js';
+import { adminRouter } from './admin.js';
 
 /** Construye la app Express. Recibe dependencias para poder probarla sin red ni disco. */
-export function buildApp({ db, config, prices }) {
+export function buildApp({ db, config, prices, vehicles = createVehicleService(config), anthropic }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy ?? 'loopback');
@@ -39,7 +44,12 @@ export function buildApp({ db, config, prices }) {
   const auth = createAuth(db, config);
   api.use(auth.loadUser);
   api.use('/auth', auth.router);
+  api.use('/me/alerts', alertsRouter(db));
   api.use('/me', userDataRouter(db));
+  api.use('/vehicle', vehicleRouter(db, vehicles));
+  api.use('/shares', sharesRouter(db, config));
+  api.use('/assistant', assistantRouter(db, config, { client: anthropic }));
+  api.use('/admin', adminRouter(db, config, prices));
 
   api.get('/prices', (req, res) => res.json(prices.current()));
   api.post('/prices/refresh', requireAdmin, async (req, res) => {
@@ -58,6 +68,8 @@ export function buildApp({ db, config, prices }) {
   });
 
   app.use('/api', api);
+  // El service worker y el manifiesto no se cachean en el navegador: así las versiones nuevas llegan enseguida.
+  app.use(['/sw.js', '/manifest.webmanifest'], (req, res, next) => { res.set('Cache-Control', 'no-cache'); next(); });
   app.use(express.static(path.join(ROOT, 'public'), { index: 'index.html', maxAge: config.isProd ? '1h' : 0 }));
   return app;
 }

@@ -1,19 +1,21 @@
 /** Arranque, navegación y eventos de la interfaz. */
-import { state, activeSteps, stepIndex, syncYear, curPrice, snapshotInputs, restoreInputs } from './state.js';
+import { state, activeSteps, stepIndex, syncYear, curPrice, snapshotInputs, restoreInputs, CMP_MAX, loadCmp, saveCmp, saveInputsLocal, loadInputsLocal } from './state.js';
 import { $, esc, ic } from './util.js';
 import { api } from './api.js';
 import { findModel } from './engine/plan.js';
+import { MODELS } from './data/models.js';
 import { addDays, isoDate, parseDate, diffDays, todayDate, fmtDay } from './engine/dates.js';
 import { renderViaje, compute, currentPlan, summaryText } from './views/viaje.js';
 import { renderCoches } from './views/coches.js';
 import { renderTramites, refreshProgress } from './views/tramites.js';
-import { renderAyuda, filterFaq } from './views/ayuda.js';
+import { renderAyuda, filterFaq, renderAsk } from './views/ayuda.js';
+import { buildIcs, downloadText } from './ics.js';
 import { renderCuenta } from './views/cuenta.js';
 
 const TABS = ['viaje', 'coches', 'tramites', 'ayuda', 'cuenta'];
 const RENDER = { viaje: renderViaje, coches: renderCoches, tramites: renderTramites, ayuda: renderAyuda, cuenta: renderCuenta };
 
-function render() { RENDER[state.tab](); }
+function render() { RENDER[state.tab](); if (state.tab === 'viaje') saveInputsLocal(); }
 
 function setTab(t, noHash) {
   if (!TABS.includes(t)) t = 'viaje';
@@ -49,9 +51,11 @@ async function loadPrices() {
 async function loadUserData() {
   if (!state.user) return;
   try {
-    const [f, c, ch] = await Promise.all([api.get('/me/favorites'), api.get('/me/calculations'), api.get('/me/checklist')]);
+    const [f, c, ch, al, sh] = await Promise.all([api.get('/me/favorites'), api.get('/me/calculations'), api.get('/me/checklist'), api.get('/me/alerts'), api.get('/shares/mine')]);
     state.favorites = f.favorites;
     state.calcs = c.calculations;
+    state.alerts = al.alerts;
+    state.myShares = sh.shares;
     // Une lo marcado en este dispositivo antes de entrar con lo guardado en la cuenta.
     const merged = { ...ch.checks, ...state.checks };
     const changed = Object.keys(merged).length !== Object.keys(ch.checks).length;
@@ -69,6 +73,7 @@ async function onSignedIn(user, msg) {
 
 function onSignedOut(msg) {
   state.user = null; state.favorites = []; state.calcs = []; state.sessions = null; state.onlyFavs = false;
+  state.alerts = []; state.myShares = []; state.admin = null; state.adminPrices = null; state.aAnswer = ''; state.aQ = '';
   state.authMode = 'login'; state.authMsg = msg || ''; state.authErr = '';
   renderHeader(); render();
 }
@@ -92,6 +97,113 @@ async function run(fn) {
     if (e.status === 401 && state.user) onSignedOut('Tu sesión ha caducado. Vuelve a entrar.');
     else state.authErr = e.message;
   } finally { state.busy = false; render(); }
+}
+
+/* ---------- matrícula británica ---------- */
+async function lookupPlate(reg) {
+  state.vReg = reg; state.vErr = ''; state.vBusy = true; state.vData = null; renderCoches();
+  try { state.vData = await api.get('/vehicle/' + encodeURIComponent(reg.replace(/\s+/g, ''))); }
+  catch (e) { state.vErr = e.message; }
+  finally { state.vBusy = false; renderCoches(); }
+}
+function usePlate() {
+  const d = state.vData; if (!d) return;
+  state.country = 'uk'; state.pick = null;
+  if (d.match) { state.modelId = d.match.modelId; state.variantId = d.match.variantId; state.wBrand = ''; }
+  syncYear();
+  if (d.vehicle.year) state.year = d.vehicle.year;
+  if (d.vehicle.co2 != null) state.co2 = d.vehicle.co2;
+  state.shared = null; state.done = false; state.editing = true; state.step = stepIndex('car');
+  setTab('viaje');
+}
+
+/* ---------- comparador ---------- */
+function cmpAdd() {
+  if (state.cmp.length >= CMP_MAX) return;
+  state.cmp.push({ modelId: state.modelId, variantId: state.variantId, country: state.country, price: curPrice(), year: state.year });
+  saveCmp(); renderCoches();
+  document.getElementById('cmp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function cmpUse(i) {
+  const e = state.cmp[i]; if (!e) return;
+  state.country = e.country; state.modelId = e.modelId; state.variantId = e.variantId; syncYear(); state.year = e.year; state.pick = null;
+  if (e.country === 'uk') state.priceUK = e.price; else state.priceDE = e.price;
+  state.shared = null; state.done = true; state.editing = false; state.sel = null;
+  setTab('viaje');
+}
+
+/* ---------- exportar y compartir ---------- */
+function currentTitle(R) { return R.m.make + ' ' + R.m.name + ' · ' + (R.co === 'uk' ? 'Reino Unido' : 'Alemania') + ' → ' + R.es.name; }
+function printPlan() {
+  // Abre los desplegables para que salgan en el PDF y los deja como estaban.
+  const closed = [...document.querySelectorAll('#v-viaje details:not([open])')];
+  closed.forEach((d) => { d.open = true; });
+  window.addEventListener('afterprint', () => closed.forEach((d) => { d.open = false; }), { once: true });
+  window.print();
+}
+async function sharePlan() {
+  const c = compute(); if (c.err) return;
+  const pl = currentPlan(c.R);
+  state.shareMsg = ''; state.shareUrl = '';
+  try {
+    const r = await api.post('/shares', { title: currentTitle(c.R), inputs: snapshotInputs(), summary: { total: Math.round(pl.total), plan: pl.name, route: c.R.orig.name + ' → ' + c.R.es.name + ' · ' + fmtDay(c.R.d0) } });
+    state.shareUrl = r.url;
+    if (state.user) state.myShares.unshift({ token: r.token, title: currentTitle(c.R), summary: { total: Math.round(pl.total) }, views: 0, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + r.days * 86400e3).toISOString() });
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) navigator.share({ title: 'Mano Derecha', text: currentTitle(c.R), url: r.url }).catch(() => {});
+  } catch (e) { state.shareMsg = e.message; }
+  renderViaje();
+}
+function downloadIcs() {
+  const c = compute(); if (c.err) return;
+  const pl = currentPlan(c.R);
+  const name = 'importar-' + (c.R.m.make + '-' + c.R.m.name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.ics';
+  downloadText(name, buildIcs(c.R, pl), 'text/calendar;charset=utf-8');
+}
+async function openShared(token) {
+  try {
+    const s = await api.get('/shares/' + encodeURIComponent(token));
+    restoreInputs(s.inputs);
+    if (!state.date || diffDays(todayDate(), parseDate(state.date)) < 1) state.date = isoDate(addDays(todayDate(), 30));
+    state.shared = { title: s.title, createdAt: s.createdAt };
+    state.done = true; state.editing = false; state.shareUrl = '';
+  } catch (e) {
+    state.shared = null; state.msg = e.message;
+  }
+  setTab('viaje');
+}
+
+/* ---------- asistente ---------- */
+async function ask(q) {
+  q = String(q || '').trim();
+  if (q.length < 3) { state.aErr = 'Escribe tu pregunta.'; renderAsk(); return; }
+  state.aQ = q; state.aBusy = true; state.aErr = ''; state.aAnswer = ''; renderAsk();
+  let context = '';
+  if (state.aUseCalc) { const c = compute(); if (!c.err) context = summaryText(c.R, currentPlan(c.R), c.inp); }
+  try {
+    const r = await api.post('/assistant', { question: q, context });
+    state.aAnswer = r.answer; state.aRemaining = r.remaining;
+  } catch (e) {
+    if (e.status === 401) { onSignedOut('Tu sesión ha caducado. Vuelve a entrar.'); return; }
+    state.aErr = e.message;
+  } finally { state.aBusy = false; renderAsk(); }
+}
+
+/* ---------- administración ---------- */
+async function loadAdmin() {
+  const [stats, pr] = await Promise.all([api.get('/admin/stats'), api.get('/admin/prices')]);
+  state.admin = stats; state.adminPrices = pr.items;
+}
+function applyPrices(p) { state.prices = p; state.base = {}; p.items.forEach((i) => { state.base[i.key] = i.value; }); }
+
+/* ---------- sin conexión (PWA) ---------- */
+function setOnline(on) {
+  state.online = on;
+  const b = $('offline');
+  if (b) b.hidden = on;
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+  navigator.serviceWorker.register('/sw.js').catch(() => { /* sin service worker: la app funciona igual con conexión */ });
 }
 
 async function saveCalculation() {
@@ -162,11 +274,23 @@ async function onSubmit(e) {
   });
   else if (kind === 'profile') await run(async () => { const r = await api.patch('/auth/profile', { name: d.name }); state.user = r.user; renderHeader(); state.authMsg = 'Nombre guardado.'; });
   else if (kind === 'password') await run(async () => { await api.post('/auth/password', { current: d.current, next: d.next }); state.sessions = null; state.authMsg = 'Contraseña cambiada. Hemos cerrado tus otras sesiones.'; });
+  else if (kind === 'vehicle') { const reg = String(d.reg || '').trim(); if (reg) await lookupPlate(reg); else { state.vErr = 'Escribe la matrícula.'; renderCoches(); } }
+  else if (kind === 'ask') await ask(d.q);
+  else if (kind === 'alert-fx' || kind === 'alert-rem') await run(async () => {
+    const body = kind === 'alert-fx' ? { kind: d.kind, value: parseFloat(String(d.value).replace(',', '.')) } : { kind: 'reminder', date: d.date, note: d.note };
+    const r = await api.post('/me/alerts', body); state.alerts.unshift(r.alert);
+    state.authMsg = kind === 'alert-fx' ? 'Aviso creado: te escribiremos cuando la libra cruce ese valor.' : 'Recordatorio creado.';
+  });
+  else if (kind === 'adminprice') await run(async () => {
+    const key = form.getAttribute('data-key');
+    const r = await api.put('/admin/prices/' + encodeURIComponent(key), { value: parseFloat(String(d.value).replace(',', '.')), note: d.note });
+    applyPrices(r); state.adminPrices = (await api.get('/admin/prices')).items; state.authMsg = 'Precio de referencia guardado.';
+  });
   else if (kind === 'delete') await run(async () => { await api.del('/auth/account', { password: d.delpw }); onSignedOut('Tu cuenta y todos sus datos se han borrado.'); });
 }
 
 function onClick(e) {
-  const t = e.target.closest('[data-set],[data-go],[data-edit],[data-sel],[data-chan],[data-tab],[data-model],[data-variant],[data-phase],[data-faqcat],[data-auth],[data-calc-open],[data-calc-del]');
+  const t = e.target.closest('[data-set],[data-go],[data-edit],[data-sel],[data-chan],[data-tab],[data-model],[data-variant],[data-phase],[data-faqcat],[data-auth],[data-calc-open],[data-calc-del],[data-brand],[data-wbrand],[data-cmp-use],[data-cmp-del],[data-ask],[data-alert-del],[data-share-del],[data-price-reset]');
   if (!t) return;
   const a = activeSteps();
   if (t.hasAttribute('data-set')) {
@@ -186,7 +310,7 @@ function onClick(e) {
     if (g === 'prev') goStep(state.step - 1);
     else if (g === 'next') { const m = validateStep(cur2.id); if (m) { state.msg = m; renderViaje(); } else goStep(state.step + 1); }
     else if (g === 'now' || g === 'finish') { const m = validateStep('car') || validateStep('date'); if (m) { state.msg = m; renderViaje(); } else finish(); }
-    else if (g === 'back') { state.done = false; state.editing = true; state.step = 0; renderViaje(); window.scrollTo(0, 0); }
+    else if (g === 'back') { state.shared = null; state.shareUrl = ''; state.done = false; state.editing = true; state.step = 0; renderViaje(); window.scrollTo(0, 0); }
     else if (g === 'copy') copySummary(t);
     else if (g === 'save') saveCalculation();
     else if (g === 'usecar') { state.done = false; state.editing = false; state.step = 0; setTab('viaje'); }
@@ -196,8 +320,40 @@ function onClick(e) {
     else if (g === 'logout') run(async () => { await api.post('/auth/logout'); onSignedOut('Has cerrado la sesión.'); });
     else if (g === 'loadsessions') run(async () => { state.sessions = (await api.get('/auth/sessions')).sessions; });
     else if (g === 'closeothers') run(async () => { await api.post('/auth/sessions/close-others'); state.sessions = (await api.get('/auth/sessions')).sessions; state.authMsg = 'Has cerrado las demás sesiones.'; });
-    else if (g === 'refreshprices') run(async () => { const r = await api.post('/prices/refresh'); state.prices = r; state.base = {}; r.items.forEach((i) => { state.base[i.key] = i.value; }); state.authMsg = r.results.filter((x) => x.ok).length + ' de ' + r.results.length + ' fuentes actualizadas.'; });
+    else if (g === 'refreshprices') run(async () => { const r = await api.post('/prices/refresh'); applyPrices(r); state.authMsg = r.results.filter((x) => x.ok).length + ' de ' + r.results.length + ' fuentes actualizadas.'; });
+    else if (g === 'cmpadd') cmpAdd();
+    else if (g === 'vdemo') { const inp = $('vreg'); if (inp) inp.value = 'MD15 DEM'; lookupPlate('MD15 DEM'); }
+    else if (g === 'vuse') usePlate();
+    else if (g === 'print') printPlan();
+    else if (g === 'share') sharePlan();
+    else if (g === 'copyshare') { navigator.clipboard?.writeText(state.shareUrl).then(() => { t.textContent = 'Copiado'; }, () => {}); }
+    else if (g === 'ics') downloadIcs();
+    else if (g === 'unshare') { state.shared = null; state.done = false; state.editing = false; state.step = 0; history.replaceState(null, '', '#viaje'); renderViaje(); }
+    else if (g === 'adminload') run(loadAdmin);
+    else if (g === 'runalerts') run(async () => { const r = await api.post('/admin/alerts/run'); state.authMsg = r.sent + ' avisos enviados.'; state.alerts = (await api.get('/me/alerts')).alerts; });
     else if (g === 'showpw') { const inp = $(t.getAttribute('data-for')); if (inp) { const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; t.textContent = show ? 'Ocultar' : 'Ver'; } }
+    return;
+  }
+  if (t.hasAttribute('data-brand')) { state.brand = t.getAttribute('data-brand'); renderCoches(); return; }
+  if (t.hasAttribute('data-wbrand')) {
+    const mk = t.getAttribute('data-wbrand');
+    state.wBrand = mk;
+    if (mk && findModel(state.modelId).make !== mk) { const first = MODELS.find((x) => x.make === mk); state.modelId = first.id; state.variantId = first.variants[0].id; syncYear(); }
+    renderViaje(); return;
+  }
+  if (t.hasAttribute('data-cmp-use')) { cmpUse(Number(t.getAttribute('data-cmp-use'))); return; }
+  if (t.hasAttribute('data-cmp-del')) { state.cmp.splice(Number(t.getAttribute('data-cmp-del')), 1); saveCmp(); renderCoches(); return; }
+  if (t.hasAttribute('data-ask')) { ask(t.getAttribute('data-ask')); return; }
+  if (t.hasAttribute('data-alert-del')) { const id = Number(t.getAttribute('data-alert-del')); run(async () => { await api.del('/me/alerts/' + id); state.alerts = state.alerts.filter((a) => a.id !== id); }); return; }
+  if (t.hasAttribute('data-share-del')) {
+    const tk = t.getAttribute('data-share-del');
+    if (!confirm('¿Desactivar este enlace? Quien lo tenga ya no podrá abrirlo.')) return;
+    run(async () => { await api.del('/shares/' + encodeURIComponent(tk)); state.myShares = state.myShares.filter((x) => x.token !== tk); });
+    return;
+  }
+  if (t.hasAttribute('data-price-reset')) {
+    const k = t.getAttribute('data-price-reset');
+    run(async () => { applyPrices(await api.del('/admin/prices/' + encodeURIComponent(k))); state.adminPrices = (await api.get('/admin/prices')).items; state.authMsg = 'Vuelve a usarse el valor del código.'; });
     return;
   }
   if (t.hasAttribute('data-auth')) { state.authMode = t.getAttribute('data-auth'); state.resetToken = null; state.authErr = ''; state.authMsg = ''; state.devLink = null; renderCuenta(); return; }
@@ -210,7 +366,7 @@ function onClick(e) {
   }
   if (t.hasAttribute('data-phase')) { state.phase = t.getAttribute('data-phase'); renderTramites(); window.scrollTo(0, 0); return; }
   if (t.hasAttribute('data-faqcat')) { state.faqCat = t.getAttribute('data-faqcat'); document.querySelectorAll('[data-faqcat]').forEach((c) => c.setAttribute('aria-pressed', c.getAttribute('data-faqcat') === state.faqCat)); filterFaq(); return; }
-  if (t.hasAttribute('data-edit')) { state.done = false; state.editing = true; goStep(stepIndex(t.getAttribute('data-edit'))); window.scrollTo(0, 0); return; }
+  if (t.hasAttribute('data-edit')) { state.shared = null; state.shareUrl = ''; state.done = false; state.editing = true; goStep(stepIndex(t.getAttribute('data-edit'))); window.scrollTo(0, 0); return; }
   if (t.hasAttribute('data-sel')) { state.sel = t.getAttribute('data-sel'); renderViaje(); return; }
   if (t.hasAttribute('data-chan')) { state.channel = t.getAttribute('data-chan'); renderViaje(); return; }
   if (t.hasAttribute('data-tab')) { setTab(t.getAttribute('data-tab')); return; }
@@ -230,6 +386,7 @@ function onInput(e) {
   else if (id === 'w-price') { if (state.country === 'uk') state.priceUK = num(e.target); else state.priceDE = num(e.target); }
   else if (id === 'w-date') state.date = e.target.value;
   else if (id === 'faq-q') filterFaq();
+  else if (id === 'ask-q') state.aQ = e.target.value;
 }
 function onChange(e) {
   const id = e.target.id, tg = e.target;
@@ -241,7 +398,12 @@ function onChange(e) {
   else if (id === 'x-pick') { state.pick = tg.value; renderViaje(); }
   else if (id === 'x-year') { state.year = num(tg); renderViaje(); }
   else if (id === 'x-co2') { state.co2 = num(tg); renderViaje(); }
-  else if (id === 'x-compare') { state.compare = num(tg); renderViaje(); }
+  else if (id === 'x-compare') { state.compare = num(tg); renderViaje(); $('x-compare')?.focus(); }
+  else if (id === 'ask-ctx') state.aUseCalc = tg.checked;
+  else if (tg.getAttribute?.('data-cmp')) {
+    const e2 = state.cmp[Number(tg.getAttribute('data-cmp'))], k = tg.getAttribute('data-k');
+    if (e2) { e2[k] = k === 'country' ? tg.value : num(tg); if (Number.isFinite(e2[k]) || k === 'country') { saveCmp(); renderCoches(); } }
+  }
   else if (id === 'x-origin') { state.originProof = tg.checked; renderViaje(); }
   else if (id === 'x-private') { state.privateSeller = tg.checked; renderViaje(); }
   else if (id === 'x-nococ') { state.noCoc = tg.checked; renderViaje(); }
@@ -251,6 +413,7 @@ function onChange(e) {
 function readHash() {
   const h = location.hash.replace('#', '');
   if (h.startsWith('reset=')) { state.resetToken = h.slice(6); state.authMode = 'reset'; return 'cuenta'; }
+  if (h.startsWith('ver=')) return 'ver';
   return TABS.includes(h) ? h : null;
 }
 
@@ -264,9 +427,20 @@ async function init() {
   app.addEventListener('submit', onSubmit);
   app.addEventListener('toggle', (e) => { if (e.target?.id === 'adv') state.adv = e.target.open; }, true);
   TABS.forEach((x) => $('t-' + x).addEventListener('click', () => setTab(x)));
-  window.addEventListener('hashchange', () => { const h = readHash(); if (h && h !== state.tab) setTab(h, true); else if (h === 'cuenta') renderCuenta(); });
+  window.addEventListener('hashchange', () => { const h = readHash(); if (h === 'ver') openShared(location.hash.slice(5)); else if (h && h !== state.tab) setTab(h, true); else if (h === 'cuenta') renderCuenta(); });
+  window.addEventListener('online', () => { setOnline(true); loadPrices(); });
+  window.addEventListener('offline', () => setOnline(false));
+  setOnline(navigator.onLine !== false);
+  registerSW();
+  loadCmp();
   renderHeader();
-  setTab(readHash() || 'viaje', true);
+  const first = readHash();
+  if (first === 'ver') openShared(location.hash.slice(5));
+  else {
+    // Recupera el último viaje de este dispositivo (útil sin conexión, en ruta).
+    if (loadInputsLocal()) { state.done = true; if (!state.date || diffDays(todayDate(), parseDate(state.date)) < 1) { state.date = isoDate(addDays(todayDate(), 30)); state.done = false; } }
+    setTab(first || 'viaje', true);
+  }
   loadPrices();
   try {
     const me = await api.get('/auth/me');
