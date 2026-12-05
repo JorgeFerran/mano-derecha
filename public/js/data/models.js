@@ -4,10 +4,12 @@
  *  - fuel: 'ev' para eléctricos (kwh = consumo en kWh/100 km, battery = kWh útiles).
  *    Si falta, se deduce gasolina o diésel del texto del motor.
  *  - co2approx: el CO₂ es orientativo; usa el del V5C o el COC.
- *  - origin: UK, EU, JP, US, CN, ZA (país de fabricación, decide el arancel).
+ *  - origin: UK, EU, JP, US, CN, ZA, KR, TR, MX… (país de fabricación, decide el arancel).
  */
+import { MORE_MODELS, MORE_ORIGINS } from './models-more.js';
+
 export const CATS = { ox: 'Óxido', mec: 'Mecánica', ele: 'Electrónica', doc: 'Papeles' };
-export const ORIGIN_NAME = { UK: 'Reino Unido', EU: 'Unión Europea', JP: 'Japón', US: 'Estados Unidos', CN: 'China', ZA: 'Sudáfrica / Tailandia' };
+export const ORIGIN_NAME = { UK: 'Reino Unido', EU: 'Unión Europea', JP: 'Japón', US: 'Estados Unidos', CN: 'China', ZA: 'Sudáfrica / Tailandia', ...MORE_ORIGINS };
 
 const UKo = (where) => `Se fabrica en Reino Unido${where ? ' (' + where + ')' : ''}. Podría optar a preferencia arancelaria si cumple las reglas de origen.`;
 const EUo = (where) => `Se fabrica en ${where} (UE). Podría optar a preferencia arancelaria si cumple las reglas de origen.`;
@@ -450,3 +452,6 @@ export const MODELS = [
      ['ele','Estado de salud de la batería (SoH).']]}
   ]}
 ];
+
+// Fichas ampliadas (MG, clásicos, SUV, eléctricos…): ver models-more.js
+MODELS.push(...MORE_MODELS);

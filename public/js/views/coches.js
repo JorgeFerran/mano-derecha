@@ -2,6 +2,7 @@
 import { state, readInp, CMP_MAX } from '../state.js';
 import { esc, $, ic, eur, brandLogo, fmtDate } from '../util.js';
 import { MODELS, CATS, ORIGIN_NAME } from '../data/models.js';
+import { MARKETS, MARKET_GROUPS, searchText } from '../data/markets.js';
 import { CHECK_UK, CHECK_DE } from '../data/guide.js';
 import { SPAIN } from '../data/places.js';
 import { findModel, findVariant, energyType, getAssumptions, compareCars } from '../engine/plan.js';
@@ -126,8 +127,30 @@ export function renderCoches() {
     '<div class="cols"><div><h3 class="d" style="font-size:1.4rem;margin-bottom:8px">Puntos a revisar</h3><ul class="issues">' + v.issues.map((it) => '<li><span class="cat ' + it[0] + '">' + CATS[it[0]] + '</span><span>' + esc(it[1]) + '</span></li>').join('') + '</ul>' +
     '<p class="unverified" style="margin-top:12px">Orientativo: recopilado de fallos conocidos del modelo. Para un coche concreto, consulta su matrícula arriba.</p></div>' +
     '<div><h3 class="d" style="font-size:1.4rem;margin-bottom:8px">Antes de comprar en ' + (state.country === 'uk' ? 'UK' : 'Alemania') + '</h3><ul class="check">' + chk.map((c) => '<li><span>' + esc(c) + '</span></li>').join('') + '</ul></div></div>' +
-    '<div><button type="button" class="btn" data-go="usecar"><span>Calcular el viaje con este coche ' + ic('arrow', 18) + '</span></button></div></div>';
+    buyLinks(m) + '<div><button type="button" class="btn" data-go="usecar"><span>Calcular el viaje con este coche ' + ic('arrow', 18) + '</span></button></div></div>';
+  h += marketsSection();
   h += comparator();
   $('v-coches').innerHTML = h;
   if (state.qFocus) { const qi = $('q'); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } state.qFocus = false; }
+}
+
+/* ---------- dónde comprar ---------- */
+const ext = (href, txt, cls = 'chip') => '<a class="' + cls + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + txt + '</a>';
+
+/** Enlaces para buscar el modelo elegido en los portales del país elegido y en España. */
+function buyLinks(m) {
+  const q = searchText(m), g = state.country === 'uk' ? 'uk' : 'de';
+  const pick = (grp) => MARKETS.filter((x) => x[0] === grp);
+  const classic = m.variants.some((v) => v.y[0] <= new Date().getFullYear() - 25);
+  const row = (list) => list.map((x) => ext(x[5](q), esc(x[1]) + ' ↗')).join('');
+  return '<div class="buy"><h3 class="d" style="font-size:1.4rem;margin-bottom:8px">' + ic('search', 20) + ' Buscar “' + esc(q) + '”</h3>' +
+    '<p class="small muted">En ' + (g === 'uk' ? 'Reino Unido' : 'Alemania') + (classic ? ' y especialistas en clásicos' : '') + ':</p><div class="row">' + row(pick(g).concat(classic ? pick('cl') : [])) + '</div>' +
+    '<p class="small muted" style="margin-top:8px">Precio en España para comparar:</p><div class="row">' + row(pick('es')) + '</div>' +
+    '<p class="hint">Se abren en otra pestaña. Algunas webs se buscan con Google porque no tienen buscador enlazable.</p></div>';
+}
+
+function marketsSection() {
+  return '<div class="sec"><h3 class="d">Dónde comprar</h3><p class="muted">Las mejores webs para encontrar coche de importación. Cambia el país arriba en el cálculo para ver primero las de Reino Unido o Alemania.</p>' +
+    MARKET_GROUPS.map((gr) => '<details class="fold"' + ((gr.id === 'uk' && state.country === 'uk') || (gr.id === 'de' && state.country !== 'uk') ? ' open' : '') + '><summary>' + esc(gr.title) + '<span class="sm">' + MARKETS.filter((x) => x[0] === gr.id).length + ' webs</span></summary><div class="in"><p class="small muted">' + esc(gr.sub) + '</p><div class="mkts">' +
+      MARKETS.filter((x) => x[0] === gr.id).map((x) => '<div class="mkt"><b>' + ext(x[2], esc(x[1]) + ' ↗', 'mlink') + '</b><span class="small">' + esc(x[3]) + '</span><span class="small muted">' + esc(x[4]) + '</span></div>').join('') + '</div></div></details>').join('') + '</div>';
 }

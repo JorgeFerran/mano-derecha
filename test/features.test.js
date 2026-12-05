@@ -57,7 +57,10 @@ test('reconoce el modelo a partir de los datos británicos', () => {
   assert.equal(matchModel('MERCEDES-BENZ', 'SLK 200 KOMPRESSOR', 2006, 'gas').modelId, 'slk');
   assert.equal(matchModel('TESLA', 'MODEL 3', 2021, 'ev').modelId, 'model3');
   assert.equal(matchModel('SEAT', 'LEON CUPRA 300', 2017, 'gas').modelId, 'leon');
-  assert.equal(matchModel('DACIA', 'SANDERO', 2018, 'gas'), null);
+  assert.equal(matchModel('MG', 'MGB GT', 1972, 'gas').modelId, 'mgb');
+  assert.equal(matchModel('MG', 'MGB', 1977, 'gas').variantId, 'rubber');
+  assert.equal(matchModel('DACIA', 'SANDERO', 2021, 'gas').modelId, 'sandero');
+  assert.equal(matchModel('DAEWOO', 'MATIZ', 2004, 'gas'), null);
 });
 
 test('el historial MOT detecta kilómetros que bajan y óxido', () => {

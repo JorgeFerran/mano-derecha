@@ -323,3 +323,11 @@ details.fold.faq>summary{text-transform:none;font-style:normal;font-family:var(-
   a{color:inherit;text-decoration:none}
   .blogo{box-shadow:0 0 0 1px #ccc}
 }
+
+/* dónde comprar */
+.buy{border-top:1px solid var(--line,#ddd);padding-top:14px;display:grid;gap:6px}
+.buy a.chip{text-decoration:none}
+.mkts{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));margin-top:10px}
+.mkt{display:grid;gap:4px;padding:12px;border:1px solid var(--line,#ddd);border-radius:12px;background:var(--card,#fff)}
+.mkt .mlink{font-weight:700}
+@media print{.buy,.mkts{display:none}}
