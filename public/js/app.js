@@ -394,6 +394,9 @@ function onClick(e) {
   if (t.hasAttribute('data-model')) {
     state.modelId = t.getAttribute('data-model'); state.variantId = findModel(state.modelId).variants[0].id; syncYear();
     if (t.hasAttribute('data-tab-after')) setTab('coches'); else renderCoches();
+    // Baja hasta la ficha del coche elegido (con su foto) sin tener que buscarla.
+    const d = document.querySelector('#v-coches .card.detail');
+    if (d) requestAnimationFrame(() => d.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
     return;
   }
   if (t.hasAttribute('data-variant')) { state.variantId = t.getAttribute('data-variant'); syncYear(); renderCoches(); }
