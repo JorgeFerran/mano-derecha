@@ -1,0 +1,19 @@
+{
+  "name": "mano-derecha",
+  "version": "2.0.0",
+  "description": "Asistente para importar un coche a España desde Reino Unido o Alemania: viaje, costes, trámites y cuentas de usuario.",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/",
+    "prices:refresh": "node server/prices/cli.js"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
